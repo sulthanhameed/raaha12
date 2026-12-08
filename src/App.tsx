@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { HashRouter, Routes, Route, useNavigate, useLocation, useParams, Link } from 'react-router-dom';
-import { ArrowDown, ArrowRight, ArrowUpRight, Camera, Check, ChevronLeft, MapPin, MessageSquareQuote, Minus, Moon, Navigation, Phone, Play, Plus, Search, ShoppingBag, Sparkles, Sun, UserRound, X } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUpRight, Camera, Check, ChevronLeft, MapPin, MessageSquareQuote, Minus, Moon, Navigation, Phone, Plus, Search, ShoppingBag, Sparkles, Sun, UserRound, X } from 'lucide-react';
 import { categories, dishes, formatPrice, getCategory, getCategoryDishes, getDish, type Dish } from './data/menu';
 import './index.css';
 
@@ -41,79 +41,23 @@ function DietaryMark({ type }: { type: Dish['dietary'] }) {
 }
 
 const HERO_ORBIT_IDS = ['legendary-bbq', 'chicken-mandi', 'butter-chicken-masala', 'chicken-dum-biryani', 'pistachio-kunafa'];
+const FILM_SECONDS = 21.5;
+// Remember completion only for this page load, not across refreshes.
+// Returning from a menu route keeps the normal home, but reload restores the intro.
+let introCompleted = false;
+const hasSeenIntro = () => introCompleted;
 
-function HeroVideo({ active, playbackKey, onEnded }: { active: boolean; playbackKey: number; onEnded: () => void }) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const finishedRef = useRef(false);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    finishedRef.current = !active;
-    if (active) {
-      video.currentTime = 0;
-      video.muted = true;
-      video.defaultMuted = true;
-      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        video.play().catch(() => {});
-      }
-    } else {
-      video.pause();
-    }
-  }, [active, playbackKey]);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    video.muted = true;
-    video.defaultMuted = true;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const syncPlayback = () => {
-      if (finishedRef.current) return;
-      const rect = video.getBoundingClientRect();
-      if (!reduced.matches && !document.hidden && rect.bottom > 0 && rect.top < window.innerHeight) video.play().catch(() => {});
-      else video.pause();
-    };
-    const observer = new IntersectionObserver(syncPlayback, { threshold: 0.1 });
-    observer.observe(video);
-    video.addEventListener('canplay', syncPlayback);
-    video.addEventListener('loadeddata', syncPlayback);
-    document.addEventListener('visibilitychange', syncPlayback);
-    reduced.addEventListener('change', syncPlayback);
-    window.addEventListener('pointerdown', syncPlayback, { passive: true });
-    syncPlayback();
-    return () => {
-      observer.disconnect();
-      video.removeEventListener('canplay', syncPlayback);
-      video.removeEventListener('loadeddata', syncPlayback);
-      document.removeEventListener('visibilitychange', syncPlayback);
-      reduced.removeEventListener('change', syncPlayback);
-      window.removeEventListener('pointerdown', syncPlayback);
-    };
-  }, []);
-
-  const completeFilm = () => {
-    if (finishedRef.current) return;
-    finishedRef.current = true;
-    videoRef.current?.pause();
-    onEnded();
-  };
-
+function HeroVideo({ videoRef }: { videoRef: RefObject<HTMLVideoElement | null> }) {
   return (
     <video
       ref={videoRef}
       className="hero-film"
-      src="/videos/raaha-full-no-title.mp4"
+      src="/videos/raaha-scroll.mp4"
       poster="/images/raaha-full-no-title.jpg"
-      autoPlay
       muted
       playsInline
       preload="auto"
       aria-hidden="true"
-      onTimeUpdate={(event) => {
-        if (event.currentTarget.currentTime >= 21.5) completeFilm();
-      }}
-      onEnded={completeFilm}
     />
   );
 }
@@ -135,17 +79,118 @@ function HomePage({
 }) {
   const isOpen = useOpenStatus();
   const [mapView, setMapView] = useState<'map' | 'details'>('map');
-  const [playbackKey, setPlaybackKey] = useState(0);
   const [orbitOrder, setOrbitOrder] = useState<string[]>(HERO_ORBIT_IDS);
   const [menuFilter, setMenuFilter] = useState<string>('all');
+  const heroRef = useRef<HTMLElement>(null);
+  const holdRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const filmFinishedRef = useRef(filmFinished);
+  const [introPlayed, setIntroPlayed] = useState(hasSeenIntro);
+  const completionPending = useRef(false);
+  const scrollAfterIntro = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    if (!introPlayed) return;
+    onFilmFinishedChange(true);
+    if (scrollAfterIntro.current !== null) {
+      window.scrollTo({ top: scrollAfterIntro.current, behavior: 'instant' });
+      scrollAfterIntro.current = null;
+    }
+  }, [introPlayed, onFilmFinishedChange]);
   const filteredCategory = menuFilter === 'all' ? undefined : getCategory(menuFilter);
   const filteredDishes = filteredCategory ? getCategoryDishes(filteredCategory.id) : [];
 
+  // Scroll range that drives the film: it starts at the top of the hero and ends where the dish showcase begins.
+  const filmRange = useCallback(() => {
+    const hero = heroRef.current;
+    if (!hero) return { start: 0, end: 0 };
+    const start = hero.getBoundingClientRect().top + window.scrollY;
+    return { start, end: start + (holdRef.current?.offsetHeight ?? 0) };
+  }, []);
+
+  // Scrub the film with the scroll position, forwards and backwards, and reveal the dish showcase once it has played through.
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      onFilmFinishedChange(true);
-    }
-  }, [onFilmFinishedChange]);
+    if (introPlayed) return;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let range = filmRange();
+    let frame = 0;
+    let lastFrame = 0;
+    let targetTime = 0;
+    let displayedTime = 0;
+    let disposed = false;
+
+    // Coalesce scroll events into animation frames. Never interrupt a decoder
+    // seek: it must finish before we send the latest eased position.
+    const animate = (now: number) => {
+      frame = 0;
+      const video = videoRef.current;
+      if (!video || disposed) return;
+      const dt = lastFrame ? Math.min(now - lastFrame, 50) : 16;
+      lastFrame = now;
+      const delta = targetTime - displayedTime;
+      displayedTime = Math.abs(delta) < 0.016 || reducedMotion.matches
+        ? targetTime
+        : displayedTime + delta * (1 - Math.exp(-dt / 110));
+      if (Number.isFinite(video.duration) && video.duration > 0 && !video.seeking) {
+        const time = Math.min(displayedTime, video.duration - 0.05);
+        if (Math.abs(video.currentTime - time) > 0.016) video.currentTime = time;
+      }
+      if (Math.abs(targetTime - displayedTime) > 0.016 ||
+          (video.readyState >= 1 && Math.abs(video.currentTime - targetTime) > 0.05)) {
+        frame = requestAnimationFrame(animate);
+      } else {
+        lastFrame = 0;
+      }
+    };
+    const schedule = () => {
+      if (!frame && !disposed) frame = requestAnimationFrame(animate);
+    };
+    const syncFilm = () => {
+      const { start, end } = range;
+      const progress = reducedMotion.matches || end <= start ? 1 : Math.min(1, Math.max(0, (window.scrollY - start) / (end - start)));
+      targetTime = progress * FILM_SECONDS;
+      schedule();
+      if (progress >= 0.995 && !completionPending.current) {
+        completionPending.current = true;
+        introCompleted = true;
+        scrollAfterIntro.current = Math.max(0, window.scrollY - (end - start));
+        filmFinishedRef.current = true;
+        onFilmFinishedChange(true);
+        setIntroPlayed(true);
+      }
+    };
+    // Read layout only when its size changes, not on every scroll/seek event.
+    const measure = () => { range = filmRange(); syncFilm(); };
+    const observer = new ResizeObserver(measure);
+    if (heroRef.current) observer.observe(heroRef.current);
+    if (holdRef.current) observer.observe(holdRef.current);
+    const video = videoRef.current;
+    // Some mobile browsers only fetch the film once playback has started, so prime it on the first touch if it has not loaded yet.
+    const primeFilm = () => {
+      if (!video || video.readyState >= 1) return;
+      video.play().then(() => { video.pause(); syncFilm(); }).catch(() => {});
+    };
+    syncFilm();
+    window.addEventListener('scroll', syncFilm, { passive: true });
+    window.addEventListener('resize', measure);
+    window.addEventListener('pointerdown', primeFilm, { passive: true });
+    window.addEventListener('touchend', primeFilm, { passive: true });
+    reducedMotion.addEventListener('change', measure);
+    video?.addEventListener('loadedmetadata', syncFilm);
+    video?.addEventListener('seeked', schedule);
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener('scroll', syncFilm);
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('pointerdown', primeFilm);
+      window.removeEventListener('touchend', primeFilm);
+      reducedMotion.removeEventListener('change', measure);
+      video?.removeEventListener('loadedmetadata', syncFilm);
+      video?.removeEventListener('seeked', schedule);
+    };
+  }, [filmRange, introPlayed, onFilmFinishedChange]);
 
   const orbitDishes = orbitOrder.map((id) => getDish(id)).filter((item): item is Dish => Boolean(item));
   const centerDish = orbitDishes[0] || dishes[0];
@@ -161,11 +206,6 @@ function HomePage({
     });
   };
 
-  const replayFilm = () => {
-    onFilmFinishedChange(false);
-    setPlaybackKey((value) => value + 1);
-  };
-
   const requestTable = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -174,15 +214,17 @@ function HomePage({
   };
 
   return <main>
-    <section className={`hero ${filmFinished ? 'is-showcase' : ''}`} id="home">
-      <div className="hero-video-layer" aria-hidden={filmFinished}>
-        <div className="hero-poster" />
-        <HeroVideo active={!filmFinished} playbackKey={playbackKey} onEnded={() => onFilmFinishedChange(true)} />
-        <div className="hero-tint" />
+    <section ref={heroRef} className={`hero ${filmFinished ? 'is-showcase' : ''} ${introPlayed ? 'intro-complete' : ''}`} id="home">
+      <div className="hero-pin">
+        <div className="hero-video-layer" aria-hidden={filmFinished}>
+          <div className="hero-poster" />
+          {!introPlayed && <HeroVideo videoRef={videoRef} />}
+          <div className="hero-tint" />
+        </div>
+        <div className="hero-showcase-backdrop" aria-hidden="true" />
       </div>
-      <div className="hero-showcase-backdrop" aria-hidden="true" />
 
-      <div className="hero-content shell">
+      <div className="hero-content shell" inert={!filmFinished} aria-hidden={!filmFinished}>
         <div className="hero-grid">
           <div className="hero-copy">
             <div className="hero-status-pill hero-rise">
@@ -208,16 +250,7 @@ function HomePage({
               <button className="btn hero-btn-secondary" onClick={() => onSection('contact')}>
                 Book a table
               </button>
-              {filmFinished ? (
-                <button className="hero-film-chip" onClick={replayFilm} aria-label="Replay restaurant film">
-                  <span className="chip-icon"><Play size={11} fill="currentColor" /></span>
-                  Watch film
-                </button>
-              ) : (
-                <button className="hero-film-chip" onClick={() => onFilmFinishedChange(true)}>
-                  Show dishes <ArrowRight size={13} />
-                </button>
-              )}
+
             </div>
 
             <div className="hero-facts hero-rise">
@@ -235,76 +268,77 @@ function HomePage({
               </div>
             </div>
 
-            {filmFinished && (
-              <p className="hero-tap-cue">
-                <span /> TAP ANY DISH ON THE ORBIT TO SWAP IT TO THE CENTRE →
-              </p>
-            )}
+            <p className={`hero-tap-cue ${filmFinished ? 'is-revealed' : ''}`}>
+              <span /> TAP ANY DISH ON THE ORBIT TO SWAP IT TO THE CENTRE →
+            </p>
           </div>
 
-          {filmFinished && (
-            <div className="hero-orbit" aria-label="Featured Raaha dishes">
-              <div className="orbit-glow" aria-hidden="true" />
-              <div className="orbit-ring orbit-ring-outer" aria-hidden="true" />
-              <div className="orbit-ring orbit-ring-inner" aria-hidden="true" />
+          <div className={`hero-orbit ${filmFinished ? 'is-revealed' : ''}`} aria-label="Featured Raaha dishes">
+            <div className="orbit-glow" aria-hidden="true" />
+            <div className="orbit-ring orbit-ring-outer" aria-hidden="true" />
+            <div className="orbit-ring orbit-ring-inner" aria-hidden="true" />
 
-              <span className="orbit-badge">
-                <Sparkles size={11} />
-                {centerDish.id === 'legendary-bbq' || centerDish.id === 'bbq-fish-boneless' ? 'MUST TRY' : centerCategory?.name.toUpperCase()}
+            <span className="orbit-badge">
+              <Sparkles size={11} />
+              {centerDish.id === 'legendary-bbq' || centerDish.id === 'bbq-fish-boneless' ? 'MUST TRY' : centerCategory?.name.toUpperCase()}
+            </span>
+
+            <button
+              className="orbit-center"
+              onClick={() => onDish(centerDish.id)}
+              aria-label={`${centerDish.name}, ${formatPrice(centerDish.price)}, view dish details`}
+            >
+              <img src={centerDish.image} alt={`Illustrative photograph for ${centerDish.name}`} />
+              <span className="orbit-center-scrim" aria-hidden="true" />
+              <span className="orbit-center-copy">
+                <small>{centerCategory?.name.toUpperCase()}</small>
+                <strong>{centerDish.name}</strong>
+                <span>
+                  <i className={`orbit-diet ${centerDish.dietary}`} aria-hidden="true" />
+                  {formatPrice(centerDish.price)} · Order now →
+                </span>
               </span>
+            </button>
 
+            {satelliteDishes.map((dish, index) => (
               <button
-                className="orbit-center"
-                onClick={() => onDish(centerDish.id)}
-                aria-label={`${centerDish.name}, ${formatPrice(centerDish.price)}, view dish details`}
+                key={dish.id}
+                className={`orbit-sat orbit-sat-${index + 1}`}
+                onClick={() => swapOrbitDish(index)}
+                aria-label={`Swap ${dish.name} (${formatPrice(dish.price)}) to centre`}
               >
-                <img src={centerDish.image} alt={`Illustrative photograph for ${centerDish.name}`} />
-                <span className="orbit-center-scrim" aria-hidden="true" />
-                <span className="orbit-center-copy">
-                  <small>{centerCategory?.name.toUpperCase()}</small>
-                  <strong>{centerDish.name}</strong>
-                  <span>
-                    <i className={`orbit-diet ${centerDish.dietary}`} aria-hidden="true" />
-                    {formatPrice(centerDish.price)} · Order now →
-                  </span>
+                <span className="orbit-sat-inner">
+                  <img src={dish.image} alt={`Illustrative photograph for ${dish.name}`} />
+                  <span className="orbit-sat-price">{formatPrice(dish.price)}</span>
                 </span>
               </button>
+            ))}
 
-              {satelliteDishes.map((dish, index) => (
-                <button
-                  key={dish.id}
-                  className={`orbit-sat orbit-sat-${index + 1}`}
-                  onClick={() => swapOrbitDish(index)}
-                  aria-label={`Swap ${dish.name} (${formatPrice(dish.price)}) to centre`}
-                >
-                  <span className="orbit-sat-inner">
-                    <img src={dish.image} alt={`Illustrative photograph for ${dish.name}`} />
-                    <span className="orbit-sat-price">{formatPrice(dish.price)}</span>
-                  </span>
-                </button>
-              ))}
-
-              <div className="orbit-from-seal" aria-label="Menu dishes starting from ₹74">
-                <small>FROM</small>
-                <strong>₹74</strong>
-              </div>
-
-              <div className="orbit-stamp" aria-hidden="true">
-                <svg viewBox="0 0 100 100" className="orbit-stamp-ring">
-                  <defs>
-                    <path id="raaha-stamp-circle" d="M 50,50 m -36,0 a 36,36 0 1,1 72,0 a 36,36 0 1,1 -72,0" />
-                  </defs>
-                  <text>
-                    <textPath href="#raaha-stamp-circle">RAAHA MADURAI • FRESHLY GRILLED • </textPath>
-                  </text>
-                </svg>
-                <span className="orbit-stamp-core" />
-              </div>
+            <div className="orbit-from-seal" aria-label="Menu dishes starting from ₹74">
+              <small>FROM</small>
+              <strong>₹74</strong>
             </div>
-          )}
+
+            <div className="orbit-stamp" aria-hidden="true">
+              <svg viewBox="0 0 100 100" className="orbit-stamp-ring">
+                <defs>
+                  <path id="raaha-stamp-circle" d="M 50,50 m -36,0 a 36,36 0 1,1 72,0 a 36,36 0 1,1 -72,0" />
+                </defs>
+                <text>
+                  <textPath href="#raaha-stamp-circle">RAAHA MADURAI • FRESHLY GRILLED • </textPath>
+                </text>
+              </svg>
+              <span className="orbit-stamp-core" />
+            </div>
+
+            <p className={`hero-orbit-cue ${filmFinished ? 'is-revealed' : ''}`}>
+              <span /> TAP A DISH TO SWAP IT TO THE CENTRE →
+            </p>
+          </div>
         </div>
+        <button className="hero-scroll m3-fab" onClick={() => onSection('menu')} aria-label="Scroll to explore the menu"><ArrowDown size={19} /></button>
       </div>
-      <button className="hero-scroll m3-fab" onClick={() => onSection('menu')} aria-label="Scroll to explore the menu"><ArrowDown size={19} /></button>
+      <div className="hero-track" aria-hidden="true" ref={holdRef} />
     </section>
 
     <section className="menu-section section-space" id="menu">
@@ -747,7 +781,7 @@ function Site() {
   const location = useLocation();
   const [isDark, setIsDark] = useState(() => localStorage.getItem('raaha-theme') === 'dark');
   const [scrolled, setScrolled] = useState(false);
-  const [filmFinished, setFilmFinished] = useState(false);
+  const [filmFinished, setFilmFinished] = useState(hasSeenIntro);
   const [activeSection, setActiveSection] = useState('home');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [selectedDish, setSelectedDish] = useState<string | null>(null);
@@ -783,7 +817,9 @@ function Site() {
   }, [location.pathname, location.state]);
   useEffect(() => {
     const update = () => {
-      setScrolled(window.scrollY > 160);
+      // The home header belongs to the post-film hero, not the film's scroll track.
+      const threshold = isHome ? (document.getElementById('menu')?.offsetTop ?? 160) - 100 : 160;
+      setScrolled(window.scrollY > threshold);
       if (!isHome) return;
       const position = window.scrollY + window.innerHeight * 0.35;
       const section = ['contact', 'service', 'about', 'menu', 'home'].find((id) => { const node = document.getElementById(id); return node && node.offsetTop <= position; });
@@ -811,23 +847,26 @@ function Site() {
   const previewDish = selectedDish ? getDish(selectedDish) : undefined;
   const mainNavItems: [string, string][] = [['Home', 'home'], ['Menu', 'menu'], ['About', 'about'], ['Service', 'service'], ['Contact', 'contact']];
   const scrollNavItems: [string, string][] = [['Home', 'home'], ['Menu', 'menu'], ['About', 'about'], ['Service', 'service'], ['Contact', 'contact']];
+  const filmIntro = isHome && !filmFinished;
+  const headerHidden = scrolled || filmIntro;
+  const scrollNavVisible = scrolled && !filmIntro;
   const isLightBackdrop = !isDark && (!isHome || filmFinished);
   const isNavItemActive = (id: string) => isHome ? activeSection === id : (location.pathname.includes('menu') || location.pathname.includes('order')) && id === 'menu';
 
-  return <div className={`site ${isDark ? 'theme-dark' : ''}`}>
-    <header className={`site-header ${isLightBackdrop ? 'glass-light' : 'glass-dark'} ${scrolled ? 'is-scrolled-away' : ''}`} aria-hidden={scrolled}>
+  return <div className={`site ${isDark ? 'theme-dark' : ''} ${filmIntro ? 'is-film-intro' : ''}`}>
+    <header className={`site-header ${isHome ? 'home-header' : ''} ${isLightBackdrop ? 'glass-light' : 'glass-dark'} ${headerHidden ? 'is-scrolled-away' : ''}`} aria-hidden={headerHidden} inert={headerHidden}>
       <div className="header-inner shell">
-        <Brand tabIndex={scrolled ? -1 : 0} onClick={() => goSection('home')} />
+        <Brand tabIndex={headerHidden ? -1 : 0} onClick={() => goSection('home')} />
         <nav className="nav-links" aria-label="Main navigation">
           {mainNavItems.map(([label, id]) => (
-            <button key={id} tabIndex={scrolled ? -1 : 0} className={isNavItemActive(id) ? 'active' : ''} onClick={() => goSection(id)}>
+            <button key={id} tabIndex={headerHidden ? -1 : 0} className={isNavItemActive(id) ? 'active' : ''} onClick={() => goSection(id)}>
               {label}
             </button>
           ))}
         </nav>
         <div className="header-actions">
           <button
-            tabIndex={scrolled ? -1 : 0}
+            tabIndex={headerHidden ? -1 : 0}
             aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
             title={isDark ? 'Light mode' : 'Dark mode'}
             onClick={() => setIsDark((value) => !value)}
@@ -835,7 +874,7 @@ function Site() {
             {isDark ? <Sun size={19} strokeWidth={1.75} /> : <Moon size={19} strokeWidth={1.75} />}
           </button>
           <button
-            tabIndex={scrolled ? -1 : 0}
+            tabIndex={headerHidden ? -1 : 0}
             aria-label="Account"
             title="Account"
             onClick={() => setAccountOpen(true)}
@@ -843,7 +882,7 @@ function Site() {
             <UserRound size={19} strokeWidth={1.75} />
           </button>
           <button
-            tabIndex={scrolled ? -1 : 0}
+            tabIndex={headerHidden ? -1 : 0}
             aria-label={`Cart, ${cartCount} items`}
             title="Cart"
             className="bag-btn"
@@ -856,9 +895,9 @@ function Site() {
       </div>
     </header>
 
-    <nav className={`scroll-nav-pill ${scrolled ? 'is-visible' : ''}`} aria-label="Scrolling navigation" aria-hidden={!scrolled}>
+    <nav className={`scroll-nav-pill ${scrollNavVisible ? 'is-visible' : ''}`} aria-label="Scrolling navigation" aria-hidden={!scrollNavVisible} inert={!scrollNavVisible}>
       {scrollNavItems.map(([label, id]) => (
-        <button key={id} tabIndex={scrolled ? 0 : -1} className={isNavItemActive(id) ? 'active' : ''} onClick={() => goSection(id)}>
+        <button key={id} tabIndex={scrollNavVisible ? 0 : -1} className={isNavItemActive(id) ? 'active' : ''} onClick={() => goSection(id)}>
           {label}
         </button>
       ))}
@@ -867,7 +906,7 @@ function Site() {
     <Routes><Route path="/" element={<HomePage onCategory={setSelectedCategory} onDish={setSelectedDish} onSection={goSection} onSearch={() => { setSearchTerm(''); setSearchOpen(true); }} filmFinished={filmFinished} onFilmFinishedChange={setFilmFinished} />} /><Route path="/menu/:categoryId" element={<CategoryPage onDish={setSelectedDish} />} /><Route path="/order/:dishId" element={<OrderPage onAdd={addToCart} />} /><Route path="*" element={<NotFound />} /></Routes>
 
     <footer className="footer"><div className="shell footer-top"><div><Brand onClick={() => goSection('home')} /><p>Good food. Good company.<br />Madurai, always.</p></div><div><span>COME FIND US</span><p>{ADDRESS}</p><a href={MAP_URL} target="_blank" rel="noreferrer">Directions <ArrowUpRight size={15} /></a></div><div><span>REACH OUT</span><a href={`tel:+${PHONE}`}>{DISPLAY_PHONE}</a><a href={`https://wa.me/${PHONE}`} target="_blank" rel="noreferrer">WhatsApp us</a><small>Email: not provided</small></div><div><span>OPEN HOURS</span><p>Daily<br />11:30 AM - 11:30 PM</p><a href={INSTAGRAM} target="_blank" rel="noreferrer"><Camera size={17} /> Instagram</a></div></div><div className="shell footer-bottom"><span>© Raaha Restaurant &amp; Grill, Madurai.</span><span>Menu prices from May 2026 print menu. Please confirm current details before ordering.</span></div></footer>
-    <div className="mobile-quick"><a href={`tel:+${PHONE}`}><Phone size={17} /> Call now</a><a href={MAP_URL} target="_blank" rel="noreferrer"><Navigation size={17} /> Directions</a></div>
+    <div className="mobile-quick" inert={filmIntro} aria-hidden={filmIntro}><a href={`tel:+${PHONE}`}><Phone size={17} /> Call now</a><a href={MAP_URL} target="_blank" rel="noreferrer"><Navigation size={17} /> Directions</a></div>
 
     {previewCategory && (
       <Modal onClose={() => setSelectedCategory(null)} label={`${previewCategory.name} category`} className="preview-dialog glass-dialog">
