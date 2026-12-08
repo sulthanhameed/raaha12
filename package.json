@@ -1,30 +1,24 @@
 {
-  "name": "react-vite-tailwind",
+  "name": "raaha-restaurant",
   "private": true,
-  "version": "0.0.0",
   "type": "module",
+  "workspaces": [
+    "frontend"
+  ],
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
-  },
-  "dependencies": {
-    "clsx": "2.1.1",
-    "lucide-react": "^1.88.0",
-    "react": "19.2.6",
-    "react-dom": "19.2.6",
-    "react-router-dom": "^7.18.7",
-    "tailwind-merge": "3.4.0"
+    "dev": "npm run dev --workspace @raaha/frontend",
+    "build": "npm run build --workspace @raaha/frontend",
+    "typecheck": "npm run typecheck --workspace @raaha/frontend",
+    "test:db": "node --test database/tests/database.test.mjs",
+    "test": "npm run test:db && npm run test:edge",
+    "seed:generate": "node database/scripts/generate-menu-seed.cjs",
+    "test:edge": "deno test --config=database/supabase/functions/deno.json --allow-env database/supabase/functions/tests/",
+    "check:edge": "deno check --config=database/supabase/functions/deno.json database/supabase/functions/payments/index.ts database/supabase/functions/razorpay-webhook/index.ts database/supabase/functions/send-order-emails/index.ts",
+    "supabase:types": "node database/scripts/generate-database-types.mjs"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "4.1.17",
-    "@types/node": "22.19.17",
-    "@types/react": "19.2.7",
-    "@types/react-dom": "19.2.3",
-    "@vitejs/plugin-react": "5.1.1",
-    "tailwindcss": "4.1.17",
-    "typescript": "5.9.3",
-    "vite": "7.3.7",
-    "vite-plugin-singlefile": "2.3.0"
+    "@electric-sql/pglite": "^0.6.2",
+    "deno": "^2.9.6",
+    "typescript": "5.9.3"
   }
 }

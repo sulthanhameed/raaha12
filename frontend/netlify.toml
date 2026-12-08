@@ -1,0 +1,4 @@
+# Configure the repository base directory as frontend in Netlify site settings.
+[build]
+command = "npm ci --workspaces=false && npm run build"
+publish = "dist"

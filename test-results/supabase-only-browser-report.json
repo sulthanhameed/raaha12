@@ -1,0 +1,59 @@
+{
+  "method": "Playwright Chromium; mocked Supabase Auth/PostgREST/Edge and Razorpay UI, not live services",
+  "results": [
+    {
+      "name": "desktop: menu loads directly from Supabase",
+      "status": "PASS"
+    },
+    {
+      "name": "desktop: email login and direct profile save",
+      "status": "PASS"
+    },
+    {
+      "name": "desktop: Razorpay checkout and verify via Edge Functions",
+      "status": "PASS"
+    },
+    {
+      "name": "desktop: database reservation RPC and account history",
+      "status": "PASS"
+    },
+    {
+      "name": "desktop: customer denied admin",
+      "status": "PASS"
+    },
+    {
+      "name": "desktop: staff menu list and edit form through Supabase",
+      "status": "PASS"
+    },
+    {
+      "name": "mobile: menu loads directly from Supabase",
+      "status": "PASS"
+    },
+    {
+      "name": "mobile: email login and direct profile save",
+      "status": "PASS"
+    },
+    {
+      "name": "mobile: Razorpay checkout and verify via Edge Functions",
+      "status": "PASS"
+    },
+    {
+      "name": "mobile: database reservation RPC and account history",
+      "status": "PASS"
+    },
+    {
+      "name": "mobile: customer denied admin",
+      "status": "PASS"
+    },
+    {
+      "name": "mobile: staff menu list and edit form through Supabase",
+      "status": "PASS"
+    },
+    {
+      "name": "No legacy Express /api calls",
+      "status": "PASS"
+    }
+  ],
+  "errors": [],
+  "oldApi": []
+}

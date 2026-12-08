@@ -1,0 +1,34 @@
+{
+  "mode": "Playwright with mocked Supabase HTTP endpoints; not a live hosted-project test",
+  "results": [
+    {
+      "name": "Unconfigured preview shows warning and disables reservation",
+      "status": "PASS"
+    },
+    {
+      "name": "Configured storefront loads database menu",
+      "status": "PASS"
+    },
+    {
+      "name": "Email OTP request and verification",
+      "status": "PASS"
+    },
+    {
+      "name": "Profile writes to database",
+      "status": "PASS"
+    },
+    {
+      "name": "Order checkout calls database RPC and clears cart",
+      "status": "PASS"
+    },
+    {
+      "name": "Reservation writes pending table request",
+      "status": "PASS"
+    },
+    {
+      "name": "Customer denied admin screen",
+      "status": "PASS"
+    }
+  ],
+  "errors": []
+}

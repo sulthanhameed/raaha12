@@ -49,3 +49,6 @@ coverage/
 *.seed
 *.pid.lock
 .npm
+
+# Downloadable hosting bundles (generated, not source)
+deliverables/*.zip

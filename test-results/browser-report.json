@@ -1,0 +1,102 @@
+{
+  "runner": "Playwright directly (not MCP)",
+  "results": [
+    {
+      "name": "desktop: video-only opening",
+      "status": "PASS"
+    },
+    {
+      "name": "desktop: mid-scroll video follows and rewinds",
+      "status": "PASS"
+    },
+    {
+      "name": "desktop: completion reveals home and nav",
+      "status": "PASS"
+    },
+    {
+      "name": "desktop: returning to top does not replay",
+      "status": "PASS"
+    },
+    {
+      "name": "desktop: search and empty results",
+      "status": "PASS"
+    },
+    {
+      "name": "desktop: category preview and menu route",
+      "status": "PASS"
+    },
+    {
+      "name": "desktop: dish details and add to cart",
+      "status": "PASS"
+    },
+    {
+      "name": "desktop: cart opens and quantity updates",
+      "status": "PASS"
+    },
+    {
+      "name": "desktop: home route and section links",
+      "status": "PASS"
+    },
+    {
+      "name": "desktop: no horizontal overflow",
+      "status": "PASS"
+    },
+    {
+      "name": "desktop: refresh restores intro",
+      "status": "PASS"
+    },
+    {
+      "name": "mobile: video-only opening",
+      "status": "PASS"
+    },
+    {
+      "name": "mobile: mid-scroll video follows and rewinds",
+      "status": "PASS"
+    },
+    {
+      "name": "mobile: completion reveals home and nav",
+      "status": "PASS"
+    },
+    {
+      "name": "mobile: returning to top does not replay",
+      "status": "PASS"
+    },
+    {
+      "name": "mobile: search and empty results",
+      "status": "PASS"
+    },
+    {
+      "name": "mobile: category preview and menu route",
+      "status": "PASS"
+    },
+    {
+      "name": "mobile: dish details and add to cart",
+      "status": "PASS"
+    },
+    {
+      "name": "mobile: cart opens and quantity updates",
+      "status": "PASS"
+    },
+    {
+      "name": "mobile: home route and section links",
+      "status": "PASS"
+    },
+    {
+      "name": "mobile: no horizontal overflow",
+      "status": "PASS"
+    },
+    {
+      "name": "mobile: refresh restores intro",
+      "status": "PASS"
+    },
+    {
+      "name": "Reduced motion skips intro",
+      "status": "PASS"
+    }
+  ],
+  "pageErrors": [],
+  "externalFailures": [
+    "https://fonts.googleapis.com/css2",
+    "https://www.google.com/maps"
+  ]
+}
