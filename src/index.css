@@ -270,10 +270,11 @@ h2 em,h1 em{
   color:#171108;
 }
 
-/* Hero video -> single-play orbital food showcase */
-.hero{position:relative;min-height:max(100svh,760px);overflow:hidden;background:#0e0d0b;color:#fff;display:flex;align-items:center;transition:background .85s ease,color .5s ease}
+/* Hero film scrubbed by scroll: the stage stays pinned while a tall track scrolls behind it, then the dish orbit takes over. */
+.hero{position:relative;display:grid;grid-template-rows:auto var(--hero-hold);min-height:100svh;--hero-scrub:180svh;--hero-hold:50svh;background:#0e0d0b;color:#fff;transition:background .85s ease,color .5s ease}
 .hero.is-showcase{background:var(--md-sys-color-surface);color:var(--md-sys-color-on-surface)}
 .theme-dark .hero.is-showcase{background:var(--md-sys-color-surface);color:var(--md-sys-color-on-surface)}
+.hero-pin{grid-column:1;grid-row:1 / span 2;position:sticky;top:0;align-self:start;height:100svh;overflow:hidden;z-index:1}
 .hero-video-layer,.hero-poster,.hero-film,.hero-tint,.hero-showcase-backdrop{position:absolute;inset:0}
 .hero-video-layer{transition:opacity .45s ease}
 .hero.is-showcase .hero-video-layer{opacity:0;pointer-events:none}
@@ -283,8 +284,11 @@ h2 em,h1 em{
 .hero-showcase-backdrop{opacity:0;pointer-events:none;background:radial-gradient(circle at 77% 50%,rgba(206,166,94,.16),transparent 44%),radial-gradient(circle at 12% 85%,rgba(236,222,197,.42),transparent 45%);transition:opacity 1s ease}
 .theme-dark .hero-showcase-backdrop{background:radial-gradient(circle at 77% 50%,rgba(223,190,125,.14),transparent 46%),radial-gradient(circle at 14% 84%,rgba(124,90,38,.18),transparent 46%)}
 .hero.is-showcase .hero-showcase-backdrop{opacity:1}
-.hero-content{position:relative;z-index:2;padding:128px 0 64px}
+.hero-content{grid-column:1;grid-row:1;position:relative;z-index:2;padding:128px 0 64px}
+.hero-track{grid-column:1;grid-row:2;height:var(--hero-hold)}
+.hero-hold{height:var(--hero-hold)}
 .hero-grid{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(380px,500px);align-items:center;gap:clamp(28px,5vw,70px)}
+.hero-film-gap,.hero-orbit-cue{display:none}
 .hero-copy{max-width:570px}
 .hero-status-pill{display:inline-flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:24px;padding:7px 14px;border:1px solid rgba(223,190,125,.3);border-radius:999px;background:rgba(16,14,12,.52);color:#f3dfc0;font-size:10px;font-weight:700;letter-spacing:.16em;backdrop-filter:blur(14px);transition:background .5s,border-color .5s,color .5s}
 .hero.is-showcase .hero-status-pill{border-color:var(--md-sys-color-outline-variant);background:var(--md-sys-color-surface-container-lowest);color:#5c5044;box-shadow:var(--md-sys-elevation-level1)}
@@ -322,7 +326,8 @@ h2 em,h1 em{
 .hero.is-showcase .hero-facts{border-color:var(--md-sys-color-outline-variant)}
 .hero-facts strong{display:block;font-family:'Cormorant Garamond',Georgia,serif;font-size:clamp(24px,2.2vw,31px);font-weight:600;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:lining-nums tabular-nums}
 .hero-facts span{display:block;margin-top:5px;font-size:9px;font-weight:700;letter-spacing:.16em;opacity:.7}
-.hero-tap-cue{display:inline-flex;align-items:center;gap:8px;margin:20px 0 0;color:#8e7964;font-size:10px;font-weight:700;letter-spacing:.12em}
+.hero-tap-cue{display:inline-flex;align-items:center;gap:8px;margin:20px 0 0;color:#8e7964;font-size:10px;font-weight:700;letter-spacing:.12em;visibility:hidden}
+.hero-tap-cue.is-revealed{visibility:visible}
 .theme-dark .hero-tap-cue{color:#bfa992}
 .hero-tap-cue span{width:6px;height:6px;border-radius:50%;background:var(--accent)}
 .hero-scroll,.m3-fab{
@@ -961,7 +966,8 @@ h2 em,h1 em{
 .cart-footer .btn{width:100%}
 
 /* Orbital food showcase */
-.hero-orbit{position:relative;width:100%;max-width:486px;aspect-ratio:1;margin-inline:auto;display:grid;place-items:center;animation:orbit-reveal .9s cubic-bezier(.2,.75,.15,1) both}
+.hero-orbit{position:relative;width:100%;max-width:486px;aspect-ratio:1;margin-inline:auto;display:grid;place-items:center;visibility:hidden}
+.hero-orbit.is-revealed{visibility:visible;animation:orbit-reveal .9s cubic-bezier(.2,.75,.15,1) both}
 .orbit-glow{position:absolute;inset:8%;border-radius:50%;background:radial-gradient(circle,rgba(206,166,94,.22),rgba(250,248,244,0) 70%);pointer-events:none}
 .orbit-ring{position:absolute;border-radius:50%;border:1px solid rgba(181,137,62,.22);pointer-events:none}
 .orbit-ring-outer{inset:2%}
@@ -1028,8 +1034,16 @@ h2 em,h1 em{
   .brand-words strong{font-size:17px}
   .brand-words small{font-size:7px}
   .brand img{width:32px;height:38px}
-  .hero{min-height:100svh;height:auto;align-items:flex-start}
-  .hero-content{padding:128px 0 88px}
+  .hero{min-height:100svh;--hero-hold:10svh}
+  /* Bottom space is half a screen minus half the orbit, so the film ends with the orbit centred. */
+  .hero-content{padding:128px 0 max(88px,calc(50svh - 200px))}
+  .hero-tap-cue{display:none}
+  /* Phones and portrait tablets: let the copy scroll away so the film can be scrubbed on its own before the orbit arrives. */
+  .hero-film-gap{display:block;height:100svh}
+  .hero-orbit-cue{display:inline-flex;position:absolute;left:50%;bottom:-46px;transform:translateX(-50%);align-items:center;justify-content:center;gap:8px;width:max-content;max-width:calc(100% - 112px);margin:0;color:#8e7964;font-size:10px;font-weight:700;letter-spacing:.12em;line-height:1.5;text-align:center;visibility:hidden}
+  .hero-orbit-cue.is-revealed{visibility:visible}
+  .theme-dark .hero-orbit-cue{color:#bfa992}
+  .hero-orbit-cue span{width:6px;height:6px;border-radius:50%;background:var(--accent)}
   .hero-grid{grid-template-columns:1fr;gap:44px}
   .hero-copy{max-width:620px}
   .hero-orbit{max-width:400px}
@@ -1079,7 +1093,7 @@ h2 em,h1 em{
   .hero{min-height:100svh}
   .hero-film,.hero-poster{object-position:center 40%;background-position:center 40%}
   .hero-tint{background:linear-gradient(90deg,rgba(16,13,12,.83),rgba(20,15,13,.53) 75%,rgba(20,15,13,.39)),linear-gradient(0deg,rgba(10,8,8,.36),transparent 40%)}
-  .hero-content{padding:134px 0 calc(114px + env(safe-area-inset-bottom))}
+  .hero-content{padding:134px 0 max(calc(114px + env(safe-area-inset-bottom)),calc(50svh - 175px))}
   .hero-status-pill{gap:7px;padding:6px 12px;font-size:9px;letter-spacing:.11em}
   .hero-headline{font-size:clamp(46px,11.5vw,66px)}
   .hero-sub{font-size:13px;max-width:360px}
@@ -1139,6 +1153,7 @@ h2 em,h1 em{
   .hero-facts{gap:16px}
   .hero-facts strong{font-size:19px;white-space:nowrap}
   .hero-orbit{max-width:min(312px,calc(100vw - 34px))}
+  .hero-content{padding:134px 0 max(calc(114px + env(safe-area-inset-bottom)),calc(50svh - 156px))}
   .orbit-center{border-width:4px}
   .orbit-sat-inner{border-width:3px}
   .orbit-sat-price{font-size:9px;padding:2px 7px}
@@ -1171,7 +1186,52 @@ h2 em,h1 em{
   .gallery-grid img,.gallery-card:last-child img{height:210px}
   .scroll-nav-pill button{padding:7px 7px;font-size:9.5px}
 }
+@media (min-width:961px){
+  /* Desktop and laptop: keep the copy pinned over the film and give the scroll track room to scrub through. */
+  .hero{grid-template-rows:100svh calc(var(--hero-scrub) + var(--hero-hold))}
+  .hero-content{grid-row:1 / span 2;position:sticky;top:0;align-self:start;height:100svh;display:flex;flex-direction:column;justify-content:center}
+}
+@media (min-width:961px) and (max-height:720px){
+  /* Short desktop windows: tighten the hero so the pinned copy and orbit still fit in one screen. */
+  .hero-content{padding:104px 0 36px}
+  .hero-headline{font-size:clamp(46px,8.2vh,66px)}
+  .hero-orbit{max-width:min(486px,calc(100svh - 156px))}
+}
+@media (min-width:961px) and (max-height:560px){
+  .hero-facts,.hero-tap-cue{display:none}
+}
 @media(prefers-reduced-motion:reduce){
   *,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}
   .hero-film{display:none}
+  .hero{--hero-scrub:0svh;--hero-hold:0svh}
+  /* No film to scrub: put the orbit straight back under the copy. */
+  .hero-film-gap{display:none}
 }
+@media(prefers-reduced-motion:reduce) and (max-width:960px){
+  .hero-content{padding-bottom:88px}
+}
+@media(prefers-reduced-motion:reduce) and (max-width:760px){
+  .hero-content{padding-bottom:calc(114px + env(safe-area-inset-bottom))}
+}
+
+/* Video-first opening: reserve a film-only scroll track, then let the
+   complete home hero enter and scroll naturally (including on phones). */
+.hero{grid-template-rows:var(--hero-scrub) auto;--hero-hold:0svh}
+.hero-track{grid-column:1;grid-row:1;height:var(--hero-scrub);pointer-events:none}
+.hero-content{grid-row:2;position:relative;top:auto;height:auto;min-height:100svh;align-self:stretch;padding:128px 0 88px;display:flex;flex-direction:column;justify-content:center;visibility:hidden}
+.hero.is-showcase .hero-content{visibility:visible}
+.hero-film-gap{display:none}
+.is-film-intro .mobile-quick{visibility:hidden;pointer-events:none}
+@media(max-width:760px){
+  .hero-content{padding:134px 0 calc(114px + env(safe-area-inset-bottom))}
+}
+@media(min-width:961px) and (max-height:720px){
+  .hero-content{padding:104px 0 36px}
+}
+
+/* Keep the full navigation over the post-film home hero; the compact nav
+   takes over only when the menu section enters the viewport. */
+.site-header.home-header{position:fixed}
+
+/* Once completed, remove the intro track entirely: returning Home is normal scrolling. */
+.hero.intro-complete{--hero-scrub:0svh;overflow-anchor:none}
