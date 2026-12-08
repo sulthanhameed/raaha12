@@ -1,0 +1,11 @@
+const ts = require('typescript');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const compiled = ts.transpileModule(fs.readFileSync('frontend/src/data/menu.ts','utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+const sandbox = { exports: {} }; vm.runInNewContext(compiled, sandbox);
+const quote = v => v == null ? 'null' : "'" + String(v).replaceAll("'", "''") + "'";
+const { categories, dishes } = sandbox.exports;
+let sql = '-- Initial restaurant menu. Existing rows are not overwritten.\n';
+sql += 'insert into public.categories(id,name,image,note,sort_order) values\n' + categories.map((c,i)=>`(${[c.id,c.name,c.image,c.note].map(quote)},${i})`).join(',\n') + '\non conflict(id) do nothing;\n';
+sql += 'insert into public.dishes(id,category_id,name,price,dietary,image,portion,menu_page,sort_order) values\n' + dishes.map((d,i)=>`(${[d.id,d.categoryId,d.name].map(quote)},${d.price},${[d.dietary,d.image,d.portion].map(quote)},${d.menuPage},${i})`).join(',\n') + '\non conflict(id) do nothing;\n';
+fs.writeFileSync('database/supabase/migrations/202612070002_menu_seed.sql',sql);

@@ -1,0 +1,94 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
+
+test('Supabase schema, RPC validation and customer/admin isolation', async () => {
+ const db = new PGlite();
+ try {
+  // Minimal Supabase-owned schemas for a local Postgres test. Hosted Supabase
+  // supplies auth.uid(), auth.users and storage; these stubs are test-only.
+  await db.exec(`
+   create role service_role nologin bypassrls; create role anon nologin; create role authenticated nologin;
+   create schema auth; create schema storage;
+   create table auth.users(id uuid primary key,email text);
+   create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+   grant usage on schema public,auth,storage to anon,authenticated;
+   grant execute on function auth.uid() to anon,authenticated;
+   create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+   create table storage.objects(id uuid primary key,bucket_id text);
+   alter table storage.objects enable row level security;
+  `);
+  await db.exec(readFileSync('database/supabase/migrations/202612070001_backend.sql','utf8'));
+  await db.exec(readFileSync('database/supabase/migrations/202612070002_menu_seed.sql','utf8'));
+  await db.exec(readFileSync('database/supabase/migrations/202612070003_payments_email.sql','utf8'));
+  await db.exec(readFileSync('database/supabase/migrations/202612070004_supabase_only.sql','utf8'));
+  const alice='11111111-1111-4111-8111-111111111111', bob='22222222-2222-4222-8222-222222222222',admin='33333333-3333-4333-8333-333333333333';
+  await db.exec(`insert into auth.users(id,email) values('${alice}','alice@example.test'),('${bob}','bob@example.test'),('${admin}','staff@example.test'); insert into public.admin_users values('${admin}');`);
+  const login=async(id)=>{await db.exec(`reset role;select set_config('request.jwt.claim.sub','${id}',false);set role authenticated;`);};
+  await db.exec('set role anon');
+  assert.ok((await db.query('select * from public.dishes')).rows.length>0,'anonymous menu readable');
+  await assert.rejects(()=>db.query('select * from public.orders'),/permission denied/);
+  await login(alice);
+  await db.query('insert into public.profiles(id,name,phone) values($1,$2,$3)',[alice,'Alice','9876543210']);
+  await assert.rejects(()=>db.query('insert into public.admin_users values($1)',[alice]),/permission denied/);
+  const items=JSON.stringify([{dish_id:'shawarma-roll',quantity:2}]);
+  const request='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const placed=await db.query('select public.place_order($1::jsonb,$2::uuid) as id',[items,request]);
+  const orderId=placed.rows[0].id;
+  assert.equal((await db.query('select total from public.orders where id=$1',[orderId])).rows[0].total,'260.00','server prices used');
+  assert.equal((await db.query('select public.place_order($1::jsonb,$2::uuid) as id',[items,request])).rows[0].id,orderId,'retry returns same order');
+  await assert.rejects(()=>db.query("select public.place_order('[{\"dish_id\":\"shawarma-roll\",\"quantity\":-1}]',gen_random_uuid())"),/Invalid quantity/);
+  await assert.rejects(()=>db.query("select public.place_order('[{\"dish_id\":\"missing\",\"quantity\":1}]',gen_random_uuid())"),/unavailable/);
+  await assert.rejects(()=>db.query("select public.place_order('[{\"dish_id\":\"shawarma-roll\",\"quantity\":1},{\"dish_id\":\"shawarma-roll\",\"quantity\":2}]',gen_random_uuid())"),/Duplicate/);
+  await assert.rejects(()=>db.query("update public.orders set total=1 where id=$1",[orderId]),/permission denied/);
+  assert.equal((await db.query("update public.orders set status='completed' where id=$1 returning id",[orderId])).rows.length,0,'customer cannot change status');
+  await assert.rejects(()=>db.query("insert into public.orders(user_id,request_id,total) values($1,gen_random_uuid(),1)",[alice]),/permission denied/);
+  const reserve=await db.query("select public.reserve_table('Alice','9876543210','2',current_date+2,'12:00','Test',gen_random_uuid()) as id");
+  assert.ok(reserve.rows[0].id);
+  await assert.rejects(()=>db.query("select public.reserve_table('Alice','9876543210','50',current_date+2,'12:00','Test',gen_random_uuid())"),/check constraint/);
+  await assert.rejects(()=>db.query("select public.reserve_table('Alice','9876543210','2',current_date+2,'01:00','Test',gen_random_uuid())"),/check constraint/);
+  await assert.rejects(()=>db.query("select public.reserve_table('Alice','9876543210','2',current_date-1,'12:00','Test',gen_random_uuid())"),/future time/);
+  await db.query('insert into public.carts(user_id,items) values($1,$2)',[alice,'{"shawarma-roll":2}']);
+  await assert.rejects(()=>db.query('update public.carts set items=$1 where user_id=$2',['{"shawarma-roll":-1}',alice]),/check constraint/);
+  await assert.rejects(()=>db.query('update public.carts set items=$1 where user_id=$2',['{"shawarma-roll":"2"}',alice]),/check constraint/);
+  assert.equal((await db.query('select * from public.customer_emails')).rows.length,0,'customer cannot read staff identity list');
+  await assert.rejects(()=>db.query('update public.customer_emails set email=$1 where user_id=$2',['forged@example.test',alice]),/permission denied/);
+  await assert.rejects(()=>db.query('select public.consume_payment_request($1)',[alice]),/permission denied/);
+  await login(bob);
+  for(const table of ['profiles','carts','orders','order_items','reservations']) assert.equal((await db.query(`select * from public.${table}`)).rows.length,0,`${table} private to Alice`);
+  assert.equal((await db.query("update public.dishes set price=1 where id='shawarma-roll' returning id")).rows.length,0,'customer cannot edit prices');
+  assert.equal((await db.query("select price from public.dishes where id='shawarma-roll'")).rows[0].price,'130.00');
+  await assert.rejects(()=>db.query('insert into public.profiles(id,name,phone) values($1,$2,$3)',[alice,'Bob','111111']),/row-level security/);
+  await login(admin);
+  assert.equal((await db.query('select * from public.orders')).rows.length,1,'admin can read orders');
+  assert.equal((await db.query('select * from public.profiles')).rows.length,1,'admin can read customer contact');
+  await assert.rejects(()=>db.query('update public.orders set user_id=$1 where id=$2',[admin,orderId]),/permission denied/);
+  await assert.rejects(()=>db.query('update public.order_items set unit_price=1 where order_id=$1',[orderId]),/permission denied/);
+  assert.equal((await db.query('select * from public.order_items')).rows.length,1,'admin can read lines');
+  await db.query("update public.orders set status='confirmed' where id=$1",[orderId]);
+  assert.equal((await db.query('select status from public.orders where id=$1',[orderId])).rows[0].status,'confirmed');
+  await db.query("update public.dishes set price=135,available=false where id='shawarma-roll'");
+  await db.exec("reset role;set role anon;");
+  assert.equal((await db.query("select * from public.dishes where id='shawarma-roll'")).rows.length,0,'unavailable menu hidden');
+  await login(alice);
+  await assert.rejects(()=>db.query("insert into public.payments(order_id,amount_paise) values($1,26000)",[orderId]),/permission denied/);
+  await assert.rejects(()=>db.query("select public.record_captured_payment('order_test','pay_test',26000,'INR')"),/permission denied/);
+  await db.exec('reset role');
+  await db.query("insert into public.payments(order_id,amount_paise,razorpay_order_id,state) values($1,26000,'order_test','created')",[orderId]);
+  await db.exec('set role service_role');
+  assert.equal((await db.query('select email from public.customer_emails where user_id=$1',[alice])).rows[0].email,'alice@example.test','Auth trigger saves email');
+  for(let n=0;n<15;n++)assert.equal((await db.query('select public.consume_payment_request($1) as allowed',[alice])).rows[0].allowed,true);
+  assert.equal((await db.query('select public.consume_payment_request($1) as allowed',[alice])).rows[0].allowed,false,'durable function payment limit');
+  await assert.rejects(()=>db.query("select public.record_captured_payment('order_test','pay_test',1,'INR')"),/mismatch/);
+  await assert.rejects(()=>db.query("select public.record_captured_payment('order_test','pay_test',26000,'USD')"),/mismatch/);
+  assert.equal((await db.query("select public.record_captured_payment('order_test','pay_test',26000,'INR') as id")).rows[0].id,orderId);
+  await db.query("select public.record_captured_payment('order_test','pay_test',26000,'INR')");
+  assert.equal((await db.query('select * from public.email_outbox')).rows.length,1,'duplicate capture queues only one receipt');
+  assert.equal((await db.query('select * from public.claim_order_emails()')).rows.length,1,'worker claims receipt');
+  assert.equal((await db.query('select * from public.claim_order_emails()')).rows.length,0,'another worker cannot claim same receipt');
+  await db.exec('reset role');
+  assert.equal((await db.query('select payment_status from public.orders where id=$1',[orderId])).rows[0].payment_status,'paid');
+
+ } finally { await db.close(); }
+});

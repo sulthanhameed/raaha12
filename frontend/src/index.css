@@ -271,7 +271,7 @@ h2 em,h1 em{
 }
 
 /* Hero film scrubbed by scroll: the stage stays pinned while a tall track scrolls behind it, then the dish orbit takes over. */
-.hero{position:relative;display:grid;grid-template-rows:auto var(--hero-hold);min-height:100svh;--hero-scrub:180svh;--hero-hold:50svh;background:#0e0d0b;color:#fff;transition:background .85s ease,color .5s ease}
+.hero{position:relative;display:grid;grid-template-rows:auto var(--hero-hold);min-height:100svh;--hero-scrub:240svh;--hero-hold:50svh;background:#0e0d0b;color:#fff;transition:background .85s ease,color .5s ease}
 .hero.is-showcase{background:var(--md-sys-color-surface);color:var(--md-sys-color-on-surface)}
 .theme-dark .hero.is-showcase{background:var(--md-sys-color-surface);color:var(--md-sys-color-on-surface)}
 .hero-pin{grid-column:1;grid-row:1 / span 2;position:sticky;top:0;align-self:start;height:100svh;overflow:hidden;z-index:1}
@@ -1235,3 +1235,14 @@ h2 em,h1 em{
 
 /* Once completed, remove the intro track entirely: returning Home is normal scrolling. */
 .hero.intro-complete{--hero-scrub:0svh;overflow-anchor:none}
+
+/* Supabase customer and staff controls */
+.backend-preview{position:relative;z-index:80;padding:10px 18px;background:#fff1c9;color:#3e2d0d;text-align:center;font-size:12px}
+.backend-panel{max-width:680px;margin:100px auto;padding:30px}
+.backend-stack{display:flex;flex-direction:column;gap:16px}
+.backend-stack label{display:flex;flex-direction:column;gap:6px}
+.backend-stack input,.backend-stack select,.backend-stack textarea{padding:12px;border:1px solid #bcae97;border-radius:10px;background:var(--md-sys-color-surface,#fff);color:inherit;max-width:100%}
+.backend-tabs{display:flex;flex-wrap:wrap;gap:10px}
+.backend-record,.backend-editor{padding:20px;border:1px solid #bcae97;border-radius:16px;overflow-wrap:anywhere}
+.backend-record dl>div{display:flex;flex-wrap:wrap;gap:12px}.backend-record dt{font-weight:bold}.backend-record dd{margin:0}
+.account-dialog{max-height:85svh;overflow:auto}

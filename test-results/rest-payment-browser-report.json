@@ -1,0 +1,46 @@
+{
+  "method": "Playwright Chromium, mocked REST/Auth/Razorpay UI; no live payment or email",
+  "results": [
+    {
+      "name": "desktop: React loads menu through REST",
+      "status": "PASS"
+    },
+    {
+      "name": "desktop: email-code login and profile REST",
+      "status": "PASS"
+    },
+    {
+      "name": "desktop: Razorpay checkout and REST verification",
+      "status": "PASS"
+    },
+    {
+      "name": "desktop: reservation REST and paid order history",
+      "status": "PASS"
+    },
+    {
+      "name": "desktop: non-admin blocked and no horizontal overflow",
+      "status": "PASS"
+    },
+    {
+      "name": "mobile: React loads menu through REST",
+      "status": "PASS"
+    },
+    {
+      "name": "mobile: email-code login and profile REST",
+      "status": "PASS"
+    },
+    {
+      "name": "mobile: Razorpay checkout and REST verification",
+      "status": "PASS"
+    },
+    {
+      "name": "mobile: reservation REST and paid order history",
+      "status": "PASS"
+    },
+    {
+      "name": "mobile: non-admin blocked and no horizontal overflow",
+      "status": "PASS"
+    }
+  ],
+  "errors": []
+}

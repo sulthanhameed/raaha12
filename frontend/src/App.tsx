@@ -3,6 +3,12 @@ import { HashRouter, Routes, Route, useNavigate, useLocation, useParams, Link } 
 import { ArrowDown, ArrowRight, ArrowUpRight, Camera, Check, ChevronLeft, MapPin, MessageSquareQuote, Minus, Moon, Navigation, Phone, Plus, Search, ShoppingBag, Sparkles, Sun, UserRound, X } from 'lucide-react';
 import { categories, dishes, formatPrice, getCategory, getCategoryDishes, getDish, type Dish } from './data/menu';
 import './index.css';
+import { BackendProvider, useAuth } from './supabase/BackendProvider';
+import { supabase, errorMessage } from './supabase/client';
+import { placeOrder, reserveTable } from './supabase/api';
+import { useCart } from './supabase/useCart';
+import { Account } from './supabase/Account';
+import { Admin } from './supabase/Admin';
 
 const PHONE = '918681992233';
 const DISPLAY_PHONE = '+91 86819 92233';
@@ -11,9 +17,6 @@ const MAP_URL = 'https://maps.app.goo.gl/suUbeErgfE7oX3bFA';
 const INSTAGRAM = 'https://www.instagram.com/raaharestaurant/';
 const MENU_PDF = 'https://drive.google.com/file/d/1JFxK_IsOIEGYLg50jsw3XK3eDTmx0mPE/view';
 
-function whatsapp(message: string) {
-  window.open(`https://wa.me/${PHONE}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
-}
 
 function useOpenStatus() {
   const [open, setOpen] = useState(false);
@@ -118,6 +121,17 @@ function HomePage({
     let targetTime = 0;
     let displayedTime = 0;
     let disposed = false;
+    let endRequested = false;
+
+    const finishIntro = () => {
+      if (completionPending.current || disposed) return;
+      completionPending.current = true;
+      introCompleted = true;
+      scrollAfterIntro.current = Math.max(0, window.scrollY - (range.end - range.start));
+      filmFinishedRef.current = true;
+      onFilmFinishedChange(true);
+      setIntroPlayed(true);
+    };
 
     // Coalesce scroll events into animation frames. Never interrupt a decoder
     // seek: it must finish before we send the latest eased position.
@@ -130,10 +144,17 @@ function HomePage({
       const delta = targetTime - displayedTime;
       displayedTime = Math.abs(delta) < 0.016 || reducedMotion.matches
         ? targetTime
-        : displayedTime + delta * (1 - Math.exp(-dt / 110));
+        : displayedTime + delta * (1 - Math.exp(-dt / 170));
       if (Number.isFinite(video.duration) && video.duration > 0 && !video.seeking) {
         const time = Math.min(displayedTime, video.duration - 0.05);
         if (Math.abs(video.currentTime - time) > 0.016) video.currentTime = time;
+      }
+      // Wait for the decoder to present the ending instead of removing the
+      // video the instant the user reaches the end of the scroll track.
+      if (endRequested && !video.seeking && video.readyState >= 2 &&
+          video.currentTime >= FILM_SECONDS - 0.08) {
+        finishIntro();
+        return;
       }
       if (Math.abs(targetTime - displayedTime) > 0.016 ||
           (video.readyState >= 1 && Math.abs(video.currentTime - targetTime) > 0.05)) {
@@ -150,14 +171,9 @@ function HomePage({
       const progress = reducedMotion.matches || end <= start ? 1 : Math.min(1, Math.max(0, (window.scrollY - start) / (end - start)));
       targetTime = progress * FILM_SECONDS;
       schedule();
-      if (progress >= 0.995 && !completionPending.current) {
-        completionPending.current = true;
-        introCompleted = true;
-        scrollAfterIntro.current = Math.max(0, window.scrollY - (end - start));
-        filmFinishedRef.current = true;
-        onFilmFinishedChange(true);
-        setIntroPlayed(true);
-      }
+      endRequested = progress >= 0.995;
+      if (endRequested) targetTime = FILM_SECONDS;
+      if (reducedMotion.matches) finishIntro();
     };
     // Read layout only when its size changes, not on every scroll/seek event.
     const measure = () => { range = filmRange(); syncFilm(); };
@@ -178,6 +194,7 @@ function HomePage({
     reducedMotion.addEventListener('change', measure);
     video?.addEventListener('loadedmetadata', syncFilm);
     video?.addEventListener('seeked', schedule);
+    video?.addEventListener('loadeddata', schedule);
     return () => {
       disposed = true;
       cancelAnimationFrame(frame);
@@ -189,6 +206,7 @@ function HomePage({
       reducedMotion.removeEventListener('change', measure);
       video?.removeEventListener('loadedmetadata', syncFilm);
       video?.removeEventListener('seeked', schedule);
+      video?.removeEventListener('loadeddata', schedule);
     };
   }, [filmRange, introPlayed, onFilmFinishedChange]);
 
@@ -206,11 +224,22 @@ function HomePage({
     });
   };
 
-  const requestTable = (event: FormEvent<HTMLFormElement>) => {
+  const [reservationBusy, setReservationBusy] = useState(false);
+  const [reservationMessage, setReservationMessage] = useState('');
+  const reservationId = useRef(crypto.randomUUID());
+  const requestTable = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const message = `Hello Raaha, I would like to request a table.\nName: ${form.get('name')}\nPhone: ${form.get('phone')}\nGuests: ${form.get('guests')}\nDate: ${form.get('date')}\nTime: ${form.get('time')}\nMessage: ${form.get('message') || 'None'}`;
-    whatsapp(message);
+    if (reservationBusy) return;
+    const element = event.currentTarget;
+    setReservationBusy(true); setReservationMessage('');
+    form.set('request_id', reservationId.current);
+    try {
+      const id = await reserveTable(form);
+      setReservationMessage(`Table request #${id.slice(0,8)} saved. Await restaurant confirmation in your account.`);
+      reservationId.current = crypto.randomUUID(); element.reset();
+    } catch (error) { setReservationMessage(errorMessage(error)); }
+    finally { setReservationBusy(false); }
   };
 
   return <main>
@@ -558,7 +587,7 @@ function HomePage({
           <div>
             <span className="eyebrow">SAVE YOUR SEAT</span>
             <h2>Make a little<br /><em>time for us.</em></h2>
-            <p>Send a request through WhatsApp. A table is confirmed only after the restaurant replies.</p>
+            <p>Sign in using Account, then send a table request. Check your account for confirmation from the restaurant.</p>
           </div>
           <form className="reservation-form" onSubmit={requestTable}>
             <div className="form-pair">
@@ -573,7 +602,7 @@ function HomePage({
               <label className="m3-field"><span>Time</span><input name="time" type="time" min="11:30" max="23:30" required /></label>
               <label className="m3-field"><span>Message (optional)</span><input name="message" type="text" placeholder="Anything we should know?" /></label>
             </div>
-            <button className="btn btn-dark" type="submit">Request via WhatsApp <ArrowUpRight size={18} /></button>
+            <button className="btn btn-dark" type="submit" disabled={reservationBusy || !supabase}>{reservationBusy ? 'Saving…' : 'Request a table'} <ArrowUpRight size={18} /></button>{reservationMessage && <p role="status">{reservationMessage}</p>}
           </form>
         </div>
       </div>
@@ -687,7 +716,7 @@ function OrderPage({ onAdd }: { onAdd: (id: string, qty: number) => void }) {
   if (!dish) return <NotFound />;
   const category = getCategory(dish.categoryId);
   const related = getCategoryDishes(dish.categoryId).filter((item) => item.id !== dish.id).slice(0, 3);
-  const orderNow = () => whatsapp(`Hello Raaha, I would like to order ${quantity} x ${dish.name}${dish.portion ? ` (${dish.portion})` : ''}. Menu price: ${formatPrice(dish.price)} each, estimated total ${formatPrice(dish.price * quantity)}. Please confirm availability, current price, and order details.`);
+  const orderNow = () => onAdd(dish.id, quantity);
   return (
     <main className="inner-main order-main">
       <div className="shell">
@@ -740,10 +769,10 @@ function OrderPage({ onAdd }: { onAdd: (id: string, qty: number) => void }) {
               </div>
             </div>
             <div className="order-actions">
-              <button className="btn btn-dark" onClick={orderNow}>Order now <ArrowUpRight size={18} /></button>
+              <button className="btn btn-dark" onClick={orderNow}>Add to cart for checkout <ArrowUpRight size={18} /></button>
               <button className="btn btn-outline" onClick={() => onAdd(dish.id, quantity)}>Add to cart <ShoppingBag size={18} /></button>
             </div>
-            <p className="order-note">Orders are sent as a WhatsApp request, not paid or confirmed on this website. Image is illustrative.</p>
+            <p className="order-note">Pay securely through Razorpay from your cart. Payment is verified by Supabase; restaurant acceptance is separate. Image is illustrative.</p>
           </div>
         </div>
 
@@ -789,9 +818,23 @@ function Site() {
   const [searchTerm, setSearchTerm] = useState('');
   const [accountOpen, setAccountOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
-  const [guestName, setGuestName] = useState(() => localStorage.getItem('raaha-guest-name') || '');
+  const { user } = useAuth();
   const [snackbar, setSnackbar] = useState<{ message: string; actionLabel?: string } | null>(null);
-  const [cart, setCart] = useState<Record<string, number>>(() => { try { return JSON.parse(localStorage.getItem('raaha-cart') || '{}'); } catch { return {}; } });
+  const { cart, setCart, cartReady, cartError } = useCart();
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const checkoutId = useRef(crypto.randomUUID());
+  const submitCart = async () => {
+    if (checkoutBusy) return;
+    if (!user) { setCartOpen(false); setAccountOpen(true); return; }
+    setCheckoutBusy(true);
+    try {
+      const id = await placeOrder(cart, checkoutId.current);
+      setCart({}); checkoutId.current = crypto.randomUUID();
+      setSnackbar({ message: `Order #${id.slice(0,8)} paid. Check Account for restaurant acceptance.` });
+      setCartOpen(false);
+    } catch (e) { setSnackbar({ message: errorMessage(e) }); }
+    finally { setCheckoutBusy(false); }
+  };
   const isHome = location.pathname === '/';
   const cartCount = Object.values(cart).reduce((total, value) => total + value, 0);
   const cartTotal = dishes.reduce((total, item) => total + item.price * (cart[item.id] || 0), 0);
@@ -803,7 +846,6 @@ function Site() {
     return () => window.clearTimeout(timer);
   }, [snackbar]);
   useEffect(() => { localStorage.setItem('raaha-theme', isDark ? 'dark' : 'light'); }, [isDark]);
-  useEffect(() => { localStorage.setItem('raaha-cart', JSON.stringify(cart)); }, [cart]);
   useEffect(() => { document.body.style.overflow = activeOverlay ? 'hidden' : ''; return () => { document.body.style.overflow = ''; }; }, [activeOverlay]);
   useEffect(() => {
     const handler = (event: KeyboardEvent) => { if (event.key === 'Escape') { setSelectedCategory(null); setSelectedDish(null); setSearchOpen(false); setAccountOpen(false); setCartOpen(false); } };
@@ -833,14 +875,15 @@ function Site() {
   const goCategory = (id: string) => { setSelectedCategory(null); navigate(`/menu/${id}`); };
   const goDish = (id: string) => { setSelectedDish(null); setSearchOpen(false); navigate(`/order/${id}`); };
   const addToCart = (id: string, quantity: number) => {
+    if (!cartReady) { setSnackbar({ message: 'Cart is loading. Please wait.' }); return; }
     const dishItem = getDish(id);
-    setCart((previous) => ({ ...previous, [id]: (previous[id] || 0) + quantity }));
+    setCart((previous) => ({ ...previous, [id]: Math.min(20, (previous[id] || 0) + quantity) }));
     setSnackbar({
       message: dishItem ? `Added ${quantity} × ${dishItem.name} to cart` : 'Added item to cart',
       actionLabel: 'View cart',
     });
   };
-  const updateCart = (id: string, delta: number) => setCart((previous) => ({ ...previous, [id]: Math.max(0, (previous[id] || 0) + delta) }));
+  const updateCart = (id: string, delta: number) => setCart((previous) => ({ ...previous, [id]: Math.min(20, Math.max(0, (previous[id] || 0) + delta)) }));
   const query = searchTerm.trim().toLowerCase();
   const searchResults = query ? dishes.filter((dish) => dish.name.toLowerCase().includes(query) || getCategory(dish.categoryId)?.name.toLowerCase().includes(query)) : dishes.slice(0, 5);
   const previewCategory = selectedCategory ? getCategory(selectedCategory) : undefined;
@@ -903,7 +946,7 @@ function Site() {
       ))}
     </nav>
 
-    <Routes><Route path="/" element={<HomePage onCategory={setSelectedCategory} onDish={setSelectedDish} onSection={goSection} onSearch={() => { setSearchTerm(''); setSearchOpen(true); }} filmFinished={filmFinished} onFilmFinishedChange={setFilmFinished} />} /><Route path="/menu/:categoryId" element={<CategoryPage onDish={setSelectedDish} />} /><Route path="/order/:dishId" element={<OrderPage onAdd={addToCart} />} /><Route path="*" element={<NotFound />} /></Routes>
+    <Routes><Route path="/admin" element={<Admin />} /><Route path="/" element={<HomePage onCategory={setSelectedCategory} onDish={setSelectedDish} onSection={goSection} onSearch={() => { setSearchTerm(''); setSearchOpen(true); }} filmFinished={filmFinished} onFilmFinishedChange={setFilmFinished} />} /><Route path="/menu/:categoryId" element={<CategoryPage onDish={setSelectedDish} />} /><Route path="/order/:dishId" element={<OrderPage onAdd={addToCart} />} /><Route path="*" element={<NotFound />} /></Routes>
 
     <footer className="footer"><div className="shell footer-top"><div><Brand onClick={() => goSection('home')} /><p>Good food. Good company.<br />Madurai, always.</p></div><div><span>COME FIND US</span><p>{ADDRESS}</p><a href={MAP_URL} target="_blank" rel="noreferrer">Directions <ArrowUpRight size={15} /></a></div><div><span>REACH OUT</span><a href={`tel:+${PHONE}`}>{DISPLAY_PHONE}</a><a href={`https://wa.me/${PHONE}`} target="_blank" rel="noreferrer">WhatsApp us</a><small>Email: not provided</small></div><div><span>OPEN HOURS</span><p>Daily<br />11:30 AM - 11:30 PM</p><a href={INSTAGRAM} target="_blank" rel="noreferrer"><Camera size={17} /> Instagram</a></div></div><div className="shell footer-bottom"><span>© Raaha Restaurant &amp; Grill, Madurai.</span><span>Menu prices from May 2026 print menu. Please confirm current details before ordering.</span></div></footer>
     <div className="mobile-quick" inert={filmIntro} aria-hidden={filmIntro}><a href={`tel:+${PHONE}`}><Phone size={17} /> Call now</a><a href={MAP_URL} target="_blank" rel="noreferrer"><Navigation size={17} /> Directions</a></div>
@@ -955,8 +998,8 @@ function Site() {
       </Modal>
     )}
     {searchOpen && <Modal onClose={() => setSearchOpen(false)} label="Search menu" className="search-dialog"><span className="eyebrow">FIND SOMETHING GOOD</span><h2>Search the menu.</h2><div className="search-field"><Search size={20} /><input aria-label="Search dishes or categories" autoFocus value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Try mandi, BBQ, kunafa..." /></div><div className="search-results">{searchResults.length ? searchResults.slice(0, 8).map((dish) => <button key={dish.id} onClick={() => goDish(dish.id)}><img src={dish.image} alt="" /><span><strong>{dish.name}</strong><small>{getCategory(dish.categoryId)?.name}</small></span><b>{formatPrice(dish.price)}</b><ArrowUpRight size={17} /></button>) : <p>No dishes found. Try another name or category.</p>}</div></Modal>}
-    {accountOpen && <Modal onClose={() => setAccountOpen(false)} label="Your details" className="account-dialog"><span className="eyebrow">YOUR DETAILS</span><h2>Welcome to <em>Raaha.</em></h2><p>Save your name on this device for a more familiar visit. This is not an online account.</p><form onSubmit={(event) => { event.preventDefault(); const name = String(new FormData(event.currentTarget).get('name')).trim(); setGuestName(name); localStorage.setItem('raaha-guest-name', name); setAccountOpen(false); setSnackbar({ message: `Welcome, ${name}. Details saved on this device.` }); }}><label className="m3-field"><span>Your name</span><input name="name" defaultValue={guestName} placeholder="What should we call you?" required /></label><button className="btn btn-dark" type="submit">Save details <Check size={18} /></button></form>{guestName && <button className="clear-details" onClick={() => { setGuestName(''); localStorage.removeItem('raaha-guest-name'); setAccountOpen(false); setSnackbar({ message: 'Saved name removed.' }); }}>Remove saved name</button>}</Modal>}
-    {cartOpen && <div className="modal-backdrop" onMouseDown={() => setCartOpen(false)}><aside className="cart-drawer" role="dialog" aria-modal="true" aria-label="Your cart" onMouseDown={(event) => event.stopPropagation()}><div className="cart-header"><div><span className="eyebrow">YOUR SELECTION</span><h2>Your cart <small>({cartCount})</small></h2></div><button onClick={() => setCartOpen(false)} aria-label="Close cart"><X size={22} /></button></div><div className="cart-list">{cartCount ? dishes.filter((dish) => cart[dish.id] > 0).map((dish) => <div className="cart-line" key={dish.id}><img src={dish.image} alt="" /><div><strong>{dish.name}</strong><small>{formatPrice(dish.price)}</small><div className="cart-qty"><button onClick={() => updateCart(dish.id, -1)} aria-label={`Remove one ${dish.name}`}><Minus size={15} /></button>{cart[dish.id]}<button onClick={() => updateCart(dish.id, 1)} aria-label={`Add one ${dish.name}`}><Plus size={15} /></button></div></div></div>) : <div className="empty-cart"><ShoppingBag size={34} strokeWidth={1.3} /><h3>Nothing in the cart yet.</h3><p>Explore the Raaha menu and find something good.</p><button className="btn btn-dark" onClick={() => { setCartOpen(false); goSection('menu'); }}>Explore menu <ArrowRight size={17} /></button></div>}</div>{cartCount > 0 && <div className="cart-footer"><div><span>Estimated subtotal</span><strong>{formatPrice(cartTotal)}</strong></div><p>Final prices and availability are confirmed by Raaha. No payment is taken here.</p><button className="btn btn-dark" onClick={() => whatsapp(`Hello Raaha, I would like to order:\n${dishes.filter((dish) => cart[dish.id] > 0).map((dish) => `${cart[dish.id]} x ${dish.name} (${formatPrice(dish.price)} each)`).join('\n')}\nEstimated subtotal: ${formatPrice(cartTotal)}. Please confirm availability, current prices, and delivery or pickup details.`)}>Send order via WhatsApp <ArrowUpRight size={18} /></button></div>}</aside></div>}
+    {accountOpen && <Modal onClose={() => setAccountOpen(false)} label="Your account" className="account-dialog"><Account onNavigate={() => setAccountOpen(false)} /></Modal>}
+    {cartOpen && <div className="modal-backdrop" onMouseDown={() => setCartOpen(false)}><aside className="cart-drawer" role="dialog" aria-modal="true" aria-label="Your cart" onMouseDown={(event) => event.stopPropagation()}><div className="cart-header"><div><span className="eyebrow">YOUR SELECTION</span><h2>Your cart <small>({cartCount})</small></h2></div><button onClick={() => setCartOpen(false)} aria-label="Close cart"><X size={22} /></button></div><div className="cart-list">{cartCount ? dishes.filter((dish) => cart[dish.id] > 0).map((dish) => <div className="cart-line" key={dish.id}><img src={dish.image} alt="" /><div><strong>{dish.name}</strong><small>{formatPrice(dish.price)}</small><div className="cart-qty"><button onClick={() => updateCart(dish.id, -1)} aria-label={`Remove one ${dish.name}`}><Minus size={15} /></button>{cart[dish.id]}<button onClick={() => updateCart(dish.id, 1)} aria-label={`Add one ${dish.name}`}><Plus size={15} /></button></div></div></div>) : <div className="empty-cart"><ShoppingBag size={34} strokeWidth={1.3} /><h3>Nothing in the cart yet.</h3><p>Explore the Raaha menu and find something good.</p><button className="btn btn-dark" onClick={() => { setCartOpen(false); goSection('menu'); }}>Explore menu <ArrowRight size={17} /></button></div>}</div>{cartCount > 0 && <div className="cart-footer"><div><span>Estimated subtotal</span><strong>{formatPrice(cartTotal)}</strong></div><p>Final prices and availability are confirmed by Raaha. Razorpay processes payments. Supabase verifies payment before marking an order paid.</p><button className="btn btn-dark" disabled={checkoutBusy || !cartReady || !supabase} onClick={() => void submitCart()}>{checkoutBusy ? 'Processing payment…' : user ? 'Pay securely with Razorpay' : 'Sign in to place order'} <ArrowUpRight size={18} /></button>{cartError && <p role="alert">Cart sync failed: {cartError}</p>}</div>}</aside></div>}
 
     {snackbar && (
       <div className="m3-snackbar" role="status" aria-live="polite">
@@ -983,4 +1026,4 @@ function Site() {
   </div>;
 }
 
-export default function App() { return <HashRouter><Site /></HashRouter>; }
+export default function App() { return <BackendProvider><HashRouter><Site /></HashRouter></BackendProvider>; }
