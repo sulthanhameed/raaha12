@@ -106,3 +106,22 @@ test('Resend recipient, idempotency and durable failed-mail retry',async()=>{
 test('oversized request is rejected before JSON processing',async()=>{
  const {payments}=setup();const response=await payments(new Request('https://project.supabase.co/functions/v1/payments/checkout',{method:'POST',headers:{Authorization:'Bearer valid'},body:'x'.repeat(70000)}));assert.equal(response.status,413);
 });
+test('booking, unpaid order and customer events notify staff without verification tokens',async()=>{
+ for(const event of ['reservation_created','order_created','customer_registered','customer_verified','customer_message']) {
+  const sent=[],updates=[];
+  const service={rpc:async()=>({data:[{id:'notification',event,order_id:orderId,reservation_id:orderId,user_id:id,attempts:1}],error:null}),from(table){
+   let update;const q={select:()=>q,eq:()=>q,single:()=>q,maybeSingle:()=>q,update:b=>{update=b;return q;},then(resolve){
+    if(update){updates.push(update);return Promise.resolve({error:null}).then(resolve);}
+    const data=table==='customer_messages'?{customer_id:id,body:'Please check my booking',created_at:'2027-01-01'}:table==='reservations'?{id:orderId,user_id:id,name:'Guest',phone:'9876543210',guests:'2',visit_date:'2027-01-01',visit_time:'13:00',message:'Window seat',status:'pending'}:table==='orders'?{id:orderId,user_id:id,total:130,status:'pending',payment_status:'unpaid'}:table==='order_items'?[{name:'Shawarma',quantity:1,unit_price:130}]:table==='profiles'?{name:'Guest'}:{email:'guest@example.test'};
+    return Promise.resolve({data,error:null}).then(resolve);
+   }};return q;
+  }};
+  await drainOrderEmails(service,{apiKey:'test-only',from:'orders@example.test',recipient:'sultham456@gmail.com'},async(_url,options)=>{sent.push(options);return new Response('{}');});
+  assert.equal(sent.length,1);const body=JSON.parse(sent[0].body);
+  assert.deepEqual(body.to,['sultham456@gmail.com']);assert.equal(updates.at(-1).state,'sent');
+  assert.equal(sent[0].headers['Idempotency-Key'],`raaha-notification-${event}`);
+  if(event==='reservation_created')assert.match(body.text,/Window seat/);
+  if(event==='order_created')assert.match(body.text,/NOT proof of payment/);
+  if(event.startsWith('customer_')){assert.match(body.text,/guest@example.test/);assert.doesNotMatch(body.text,/https?:\/\//);}
+ }
+});

@@ -3,6 +3,7 @@ import {accountData, db, unwrap} from './data';
 import { Link } from 'react-router-dom';
 import { useAuth } from './BackendProvider';
 import { supabase, errorMessage } from './client';
+import {Messages} from './Messages';
 
 type RequestRow = { id: string; status: string; created_at: string; total?: number; payment_status?:string; visit_date?: string; visit_time?: string };
 export function Account({ onNavigate }: { onNavigate: () => void }) {
@@ -11,6 +12,7 @@ export function Account({ onNavigate }: { onNavigate: () => void }) {
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [version,setVersion]=useState(0);
   const [admin, setAdmin] = useState(false);
   const [orders, setOrders] = useState<RequestRow[]>([]);
   const [reservations, setReservations] = useState<RequestRow[]>([]);
@@ -23,7 +25,7 @@ export function Account({ onNavigate }: { onNavigate: () => void }) {
       setOrders(data.orders||[]);setReservations(data.reservations||[]);
     }).catch(e=>{if(live)setMessage(errorMessage(e));});
     return () => { live = false; };
-  }, [user?.id]);
+  }, [user?.id,version]);
   const login = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); if (!supabase) return; setBusy(true); setMessage('');
     try {
@@ -62,10 +64,13 @@ export function Account({ onNavigate }: { onNavigate: () => void }) {
         <button className="btn btn-dark" disabled={busy}>Save profile</button>
       </form>
       {admin && <Link to="/admin" onClick={onNavigate}>Open restaurant admin</Link>}
+      <button type="button" onClick={()=>setVersion(v=>v+1)}>Refresh orders & table requests</button>
+      <p>Requests are pending until restaurant staff confirm them. Check the status below; payment and order acceptance are separate.</p>
       <h3>Your latest orders</h3>{!orders.length && <p>No orders yet.</p>}
       {orders.map(o => <p key={o.id}>#{o.id.slice(0, 8)} · ₹{o.total} · {o.status} · Payment: {o.payment_status}</p>)}
       <h3>Your table requests</h3>{!reservations.length && <p>No table requests yet.</p>}
-      {reservations.map(r => <p key={r.id}>{r.visit_date} {r.visit_time} · {r.status}</p>)}
+      {reservations.map(r => <p key={r.id}>#{r.id.slice(0,8)} · {r.visit_date} {r.visit_time} · {r.status}</p>)}
+      <Messages key={user.id} staff={admin}/>
       <button className="btn btn-outline" onClick={async () => { const { error } = await supabase!.auth.signOut(); setMessage(error ? error.message : 'Signed out.'); }}>Sign out</button>
     </>}
   </div>;
