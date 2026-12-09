@@ -1246,3 +1246,29 @@ h2 em,h1 em{
 .backend-record,.backend-editor{padding:20px;border:1px solid #bcae97;border-radius:16px;overflow-wrap:anywhere}
 .backend-record dl>div{display:flex;flex-wrap:wrap;gap:12px}.backend-record dt{font-weight:bold}.backend-record dd{margin:0}
 .account-dialog{max-height:85svh;overflow:auto}
+
+/* Restaurant owner dashboard: isolated from the scroll-video storefront. */
+.admin-main{background:#f5f2eb;min-height:100svh;color:#26392f;padding-bottom:64px}
+.admin-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;padding:24px 0 12px}
+.admin-heading h1{font-size:clamp(30px,4.5vw,54px);line-height:1.12;margin:12px 0}
+.admin-eyebrow{display:block;margin-top:26px;font-size:11px;letter-spacing:.18em;font-weight:700;color:#637366}
+.admin-owner{padding:10px 16px;background:#e4eadd;border:1px solid #c8d4c3;border-radius:24px;font-size:12px;overflow-wrap:anywhere;max-width:100%}
+.admin-workspace{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;align-items:start;margin-top:8px}
+.admin-sidebar{display:flex;flex-direction:column;gap:6px;background:#203e30;padding:16px;border-radius:20px;position:sticky;top:110px}
+.admin-sidebar button{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;border:0;background:transparent;color:#e9eee5;padding:15px 12px;border-radius:12px;cursor:pointer;font:inherit;font-size:13px}
+.admin-sidebar button:hover,.admin-sidebar button[aria-current="page"]{background:#dce8b8;color:#203e30}
+.admin-sidebar button:disabled{opacity:.6;cursor:wait}
+.admin-content{display:flex;flex-direction:column;gap:18px;min-width:0}
+.admin-section-heading{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.admin-section-heading h2{margin:0;font-size:28px}
+.admin-section-heading p{font-size:13px;color:#627163;margin:6px 0}
+.admin-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.admin-stat{display:flex;flex-direction:column;text-align:left;gap:12px;padding:22px;border:1px solid #d4dacb;border-radius:18px;background:#fffdf6;color:#26392f;cursor:pointer;font:inherit}
+.admin-stat:hover{border-color:#536c43;background:#f1f5e7}
+.admin-stat span{font-size:13px}.admin-stat strong{font-size:40px;line-height:1}.admin-stat small{color:#637366;font-size:11px}
+.admin-notice{background:#e8eedc;padding:24px;border-radius:18px}.admin-notice p{margin:12px 0;line-height:1.7;font-size:13px}
+.admin-filters{display:flex;flex-wrap:wrap;gap:14px;align-items:end}.admin-filters label:first-child{flex:1;min-width:180px}
+.admin-table-wrap{overflow-x:auto;margin:16px 0}.admin-table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}.admin-table th,.admin-table td{padding:14px 10px;border-bottom:1px solid #d8ddcf;white-space:nowrap}.admin-table th{color:#667360;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.admin-main .backend-record{background:#fffdf7;border-color:#d4dacb}.admin-main .backend-record h3{margin:0 0 12px}.admin-main details li{margin:12px 0;line-height:1.7;font-size:13px}.admin-main details summary{font-weight:600;cursor:pointer}
+.admin-main button:focus-visible,.admin-main a:focus-visible{outline:3px solid #8a651e;outline-offset:3px}
+@media(max-width:760px){.admin-heading{flex-direction:column}.admin-workspace{grid-template-columns:minmax(0,1fr);gap:20px}.admin-sidebar{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:10px}.admin-sidebar button{padding:12px 10px;font-size:12px}.admin-section-heading{align-items:flex-start}.admin-stat{padding:16px}.admin-stat strong{font-size:32px}.admin-table th,.admin-table td{padding:12px 8px}}

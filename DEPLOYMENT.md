@@ -119,7 +119,7 @@ If gateway creation succeeds but the response/database update is interrupted, th
 
 ## 5. Order emails and durable scheduling
 
-After a verified captured payment, the function queues a notification to **sultham456@gmail.com** containing customer contact, items and total. Payment receipt does not imply that staff accepted fulfillment. No paid-order notification is sent for an unpaid checkout.
+After a verified captured payment, the function queues a notification to **sultham456@gmail.com** containing customer contact, items and total. Payment receipt does not imply that staff accepted fulfillment. No paid-order notification is sent for an unpaid checkout. With migration 005, a separate new-order alert is queued and explicitly marked as NOT proof of payment.
 
 Verify `MAIL_FROM` and the sender domain in Resend; sandbox recipient restrictions may apply. The destination Gmail address is not an authorized sender unless your provider has verified it. The function uses HTTPS, not SMTP ports.
 
@@ -201,3 +201,32 @@ Before launch:
 - [ ] Test real mobile/cross-browser video smoothness and checkout
 
 The authorized Supabase project is connected and its schema/functions are deployed. Razorpay/email credentials, production Auth redirects/origins and the scheduler remain unconfigured. Complete this checklist before accepting payments.
+
+
+## Restaurant inbox notifications (migration 005)
+
+All staff notifications default to **sultham456@gmail.com** through the private `ORDER_NOTIFICATION_EMAIL` setting:
+
+- New table request: name, phone, email, guests, date/time and message; staff still must confirm the booking.
+- New order: lines, total and payment status, explicitly not proof of payment.
+- Captured payment: separate verified-payment notification using the existing idempotency key.
+- New customer signup and first email verification: staff alerts only; no password, OTP or verification link is forwarded. Auth verification emails must continue going to the customer's own email address.
+
+The public Contact email link also opens `mailto:sultham456@gmail.com`. There is no separate website enquiry-submission form; direct email is sent by the visitor's email application, not the notification worker. WhatsApp/calls are not automatically forwarded.
+
+### Deploying this change
+
+This code change is locally tested, not yet applied to the hosted project. First redeploy all three functions (`payments`, `razorpay-webhook`, `send-order-emails`) from `database/`, because each imports the shared email processor. Then apply only `202612070005_restaurant_notifications.sql` using the authorized project SQL editor or reconciled CLI migration history. Do not rerun migrations 001–004. The processor remains compatible with existing payment jobs while rolling out.
+
+Set `ORDER_NOTIFICATION_EMAIL=sultham456@gmail.com`, a verified `MAIL_FROM`, `RESEND_API_KEY` and `EMAIL_WORKER_SECRET` in Supabase secrets. Enable the Vault/Cron schedule in `database/supabase/email-schedule.sql`: it is required for bookings/signup/new-order notifications, not just payment retries. These database triggers only enqueue jobs; they do not call the email provider directly. Processing claims up to three jobs per invocation, retries failures up to ten attempts, and requires monitoring under load. No historical signup/order/booking events are backfilled.
+
+The queue remains protected by RLS and service/admin grants; customers cannot enqueue arbitrary emails. No real notification is sent by automated tests. Complete an explicitly authorized delivery test after deployment and secret/scheduler configuration before relying on inbox alerts.
+
+
+## Owner dashboard and two-way messages (migration 006)
+
+After migration 005, apply `202612070006_customer_messages.sql`. Deploy the updated frontend and all three shared-source Edge Functions. This branch has not applied either migration to the hosted project. Migration 006 depends on 005. Customer-message email alerts use the same Resend secrets/worker/schedule; website messages and replies do not require email delivery to work.
+
+See `OWNER-GUIDE.md` for daily operation. A customer's message queues a staff notification to the configured restaurant inbox. Staff replies are stored in the website, not automatically emailed. Customers must reopen Account and refresh messages. There is no realtime subscription, unread tracking, attachment support, or automated email parsing. Messages are limited to 2,000 characters and 30 sends per sender per hour. The inbox shows the latest 200 messages across accessible conversations (not full paginated history); older records remain in Supabase. Account shows the latest 20 orders/requests. Do not use this interface as an unlimited historical CRM.
+
+RLS restricts message reads to the conversation customer or authorized admins. The only browser write path is a security-definer RPC that validates authenticated identity, recipient access, length and durable rate limits. Clients cannot choose sender role or modify/delete existing messages. No automatic admin grants are made based on an email address. Project owners must provision trusted staff explicitly.

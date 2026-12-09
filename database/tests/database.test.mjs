@@ -11,7 +11,7 @@ test('Supabase schema, RPC validation and customer/admin isolation', async () =>
   await db.exec(`
    create role service_role nologin bypassrls; create role anon nologin; create role authenticated nologin;
    create schema auth; create schema storage;
-   create table auth.users(id uuid primary key,email text);
+   create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
    create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
    grant usage on schema public,auth,storage to anon,authenticated;
    grant execute on function auth.uid() to anon,authenticated;
@@ -89,6 +89,46 @@ test('Supabase schema, RPC validation and customer/admin isolation', async () =>
   assert.equal((await db.query('select * from public.claim_order_emails()')).rows.length,0,'another worker cannot claim same receipt');
   await db.exec('reset role');
   assert.equal((await db.query('select payment_status from public.orders where id=$1',[orderId])).rows[0].payment_status,'paid');
+
+
+  await db.exec(readFileSync('database/supabase/migrations/202612070005_restaurant_notifications.sql','utf8'));
+  assert.equal((await db.query('select * from public.email_outbox')).rows.length,1,'no historical notification backfill');
+  const customer='44444444-4444-4444-8444-444444444444';
+  await db.query('insert into auth.users(id,email) values($1,$2)',[customer,'new@example.test']);
+  await db.query('update auth.users set email_confirmed_at=now() where id=$1',[customer]);
+  await db.query('update auth.users set email_confirmed_at=now() where id=$1',[customer]);
+  for(const event of ['customer_registered','customer_verified'])assert.equal((await db.query('select * from public.email_outbox where user_id=$1 and event=$2',[customer,event])).rows.length,1);
+  await db.exec("update public.dishes set available=true where id='shawarma-roll'");
+  await login(alice);
+  await db.query('select public.place_order($1::jsonb,gen_random_uuid())',[items]);
+  await db.query("select public.reserve_table('Alice','9876543210','2',(now() at time zone 'Asia/Kolkata')::date+2,'13:00','Window seat',gen_random_uuid())");
+  await assert.rejects(()=>db.query("insert into public.email_outbox(user_id,event) values($1,'customer_verified')",[alice]),/permission denied/);
+  await db.exec('reset role');
+  for(const event of ['order_created','reservation_created'])assert.equal((await db.query('select * from public.email_outbox where event=$1',[event])).rows.length,1);
+  await assert.rejects(()=>db.query("insert into public.email_outbox(event) values('customer_registered')"),/notification_target/);
+
+
+  await db.exec(readFileSync('database/supabase/migrations/202612070006_customer_messages.sql','utf8'));
+  await login(alice);
+  const mid=(await db.query("select public.send_customer_message($1,'Please check my table booking') as id",[alice])).rows[0].id;
+  await assert.rejects(()=>db.query("select public.send_customer_message($1,'Forged customer')",[bob]),/access denied/);
+  await assert.rejects(()=>db.query("select public.send_customer_message($1,'  ')",[alice]),/1 to 2000/);
+  await assert.rejects(()=>db.query("insert into public.customer_messages(customer_id,sender_id,sender_role,body) values($1,$1,'staff','Forged reply')",[alice]),/permission denied/);
+  await login(bob);
+  assert.equal((await db.query('select * from public.customer_messages where id=$1',[mid])).rows.length,0,'other customer cannot read message');
+  await login(admin);
+  assert.equal((await db.query('select * from public.customer_messages where id=$1',[mid])).rows.length,1,'admin reads customer message');
+  await db.query("select public.send_customer_message($1,'We will confirm shortly')",[alice]);
+  await login(alice);
+  assert.equal((await db.query("select * from public.customer_messages where customer_id=$1 and sender_role='staff'",[alice])).rows.length,1,'customer can read staff reply');
+  await assert.rejects(()=>db.query("update public.customer_messages set body='changed' where id=$1",[mid]),/permission denied/);
+  for(let n=1;n<30;n++)await db.query("select public.send_customer_message($1,'Another question')",[alice]);
+  await assert.rejects(()=>db.query("select public.send_customer_message($1,'Over limit')",[alice]),/Message limit/);
+  await db.exec('reset role');
+  assert.equal((await db.query("select * from public.email_outbox where event='customer_message'")).rows.length,30,'only customer messages enqueue staff emails');
+  await db.exec('set role anon');
+  await assert.rejects(()=>db.query('select * from public.customer_messages'),/permission denied/);
+  await assert.rejects(()=>db.query("select public.send_customer_message($1,'Anonymous')",[alice]),/permission denied/);
 
  } finally { await db.close(); }
 });

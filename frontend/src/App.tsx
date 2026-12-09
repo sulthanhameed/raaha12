@@ -550,7 +550,7 @@ function HomePage({
             <div className={`open-status ${isOpen ? 'is-open' : ''}`}><span className="status-dot" />{isOpen ? 'Open now' : 'Closed now'} <span>11:30 AM - 11:30 PM daily</span></div>
             <div className="visit-block"><span>VISIT US</span><p>{ADDRESS}</p><a href={MAP_URL} target="_blank" rel="noreferrer">Get directions <ArrowUpRight size={17} /></a></div>
             <div className="visit-block"><span>GIVE US A CALL</span><p><a href={`tel:+${PHONE}`}>{DISPLAY_PHONE}</a></p><small>Also: 0452 4900011</small></div>
-            <div className="visit-block"><span>EMAIL</span><p className="missing-detail">Email address not provided. Please call or WhatsApp.</p></div>
+            <div className="visit-block"><span>EMAIL</span><p><a href="mailto:sultham456@gmail.com">sultham456@gmail.com</a></p></div>
             <div className="visit-actions">
               <a className="btn btn-dark" href={`tel:+${PHONE}`}><Phone size={17} /> Call Raaha</a>
               <a className="btn btn-outline" href={`https://wa.me/${PHONE}`} target="_blank" rel="noreferrer">WhatsApp <ArrowUpRight size={17} /></a>

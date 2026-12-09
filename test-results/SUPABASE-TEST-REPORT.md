@@ -35,3 +35,17 @@ Target: `jqaxfarrjchibzlaaaor`. Four migrations applied after confirming an empt
 The reported deployment built successfully but Vercel searched repository-root `dist`; the workspace emits `frontend/dist`. Added repository-root `vercel.json` with explicit install/build/output settings. Retained frontend-root deployment support with an explicit dev-dependency install.
 
 Validation: clean `npm ci --include=dev` (0 reported vulnerabilities), frontend typecheck, all three Deno entrypoint checks, database isolation suite, 10 Edge tests, production build and 2 hosting-layout regression tests passed. Hosting tests check compiled HTML, public Supabase URL, video and image assets in both configured output paths. Run `npm run test:hosting` to repeat. Vercel dashboard settings and actual remote deployment were not changed or verified from this workspace.
+
+
+## Restaurant notification extension (local only)
+
+Migration 005 and worker support table requests, new orders, signup and first email verification in addition to captured-payment receipts. Database tests cover no historical backfill, unique signup/verification events, booking/order enqueue, customer insert denial and invalid target rejection. Mock email tests cover recipient, event idempotency, booking details, unpaid-order warning and no verification URLs. Database suite, 11 Edge tests, three Deno entrypoint checks, frontend typecheck and production build passed. No hosted migration/function deployment, scheduler configuration or real delivery was performed for this extension.
+
+
+## Owner/customer messaging (local only)
+
+Added Account messaging and admin inbox/replies with on-page owner instructions and status refresh. Migration 006 tests cover cross-customer read/write denial, forged staff insert denial, legitimate staff replies, immutable messages, anonymous denial, message rate limits, and staff-only email queue generation for customer messages. Mock worker tests cover customer-message rendering/recipient. Frontend typecheck, Deno checks, database suite, 11 Edge tests, production build and 2 hosting tests passed. No live migration/deployment, real email, browser interaction or hosted admin provisioning verified for this feature.
+
+## Dashboard presentation upgrade
+
+Added responsive dashboard navigation, overview counts (pending orders/bookings, active paid orders, available dishes), latest-five-orders table, local search/status filters and an on-page daily checklist. Frontend typecheck, production build, 2 hosting tests, database suite and 11 Edge tests passed. No authenticated browser or hosted deployment verification performed for the upgraded presentation.
