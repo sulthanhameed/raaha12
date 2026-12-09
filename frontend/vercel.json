@@ -1,6 +1,6 @@
 {
   "framework": "vite",
-  "installCommand": "npm ci --workspaces=false",
+  "installCommand": "npm ci --workspaces=false --include=dev",
   "buildCommand": "npm run build",
   "outputDirectory": "dist"
 }
