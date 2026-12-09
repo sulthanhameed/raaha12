@@ -159,7 +159,19 @@ Public variables only:
 
 No `VITE_API_BASE_URL`, Express proxy or separate backend URL is needed. Public connection code lives in `frontend/src/supabase/client.ts`. Database calls and payment function invocation are in `frontend/src/supabase/data.ts` and `api.ts`.
 
-Vercel: root **frontend**, install `npm ci --workspaces=false`, build `npm run build`, output `dist`.
+### Vercel (recommended: repository root)
+
+Leave **Root Directory empty** (repository root). The root `vercel.json` sets:
+
+- Install: `npm ci --include=dev`
+- Build: `npm run build`
+- Output: **`frontend/dist`**, not `dist`
+
+If your project has dashboard overrides enabled, reset them to the configuration above, then deploy the latest commit. A successful Vite build followed by `STATIC_BUILD_NO_OUT_DIR` means Vercel is looking in the wrong folder; npm warnings about `cache-dir` are not the cause. Do not change Vite to emit into the repository root just to satisfy an incorrect dashboard output setting.
+
+Alternative: if **Root Directory is `frontend`**, keep it there and use the included `frontend/vercel.json`: install `npm ci --workspaces=false --include=dev`, build `npm run build`, output **`dist`**. Do not mix the two directory layouts. Both use public configuration from the frontend environment files; never add private provider secrets to Vercel browser variables.
+
+After deployment, open the homepage, scroll through the intro, and check the menu, Account and admin routes. Use the final domain for Supabase Auth redirects and Edge Function `ALLOWED_ORIGINS`.
 
 Netlify: base **frontend**, install/build per included `frontend/netlify.toml`, publish `dist`.
 

@@ -14,7 +14,8 @@
     "seed:generate": "node database/scripts/generate-menu-seed.cjs",
     "test:edge": "deno test --config=database/supabase/functions/deno.json --allow-env database/supabase/functions/tests/",
     "check:edge": "deno check --config=database/supabase/functions/deno.json database/supabase/functions/payments/index.ts database/supabase/functions/razorpay-webhook/index.ts database/supabase/functions/send-order-emails/index.ts",
-    "supabase:types": "node database/scripts/generate-database-types.mjs"
+    "supabase:types": "node database/scripts/generate-database-types.mjs",
+    "test:hosting": "npm run build && node --test database/tests/hosting.test.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.2",

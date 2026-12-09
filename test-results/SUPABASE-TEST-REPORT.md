@@ -28,3 +28,10 @@ No real payment or email was sent. Automatic refunds are not part of this versio
 ## Authorized live project setup
 
 Target: `jqaxfarrjchibzlaaaor`. Four migrations applied after confirming an empty public schema. Live metadata checks: 8 categories, 32 dishes, 12 public tables with RLS enabled; anon cannot read customer_emails or execute record_captured_payment. menu-images bucket exists (5 MB limit). Three Edge Functions report ACTIVE, verify_jwt=false with handler-level authentication/signatures. No custom secrets configured. Auth email/signup enabled with confirmation; Site URL remains default localhost:3000 pending final hosting URL. Public-host HTTP/browser behavior, actual signup, provider payments/emails and scheduler are NOT certified. No payment or email sent. See SUPABASE-PROJECT.md.
+
+
+## Vercel output-directory regression
+
+The reported deployment built successfully but Vercel searched repository-root `dist`; the workspace emits `frontend/dist`. Added repository-root `vercel.json` with explicit install/build/output settings. Retained frontend-root deployment support with an explicit dev-dependency install.
+
+Validation: clean `npm ci --include=dev` (0 reported vulnerabilities), frontend typecheck, all three Deno entrypoint checks, database isolation suite, 10 Edge tests, production build and 2 hosting-layout regression tests passed. Hosting tests check compiled HTML, public Supabase URL, video and image assets in both configured output paths. Run `npm run test:hosting` to repeat. Vercel dashboard settings and actual remote deployment were not changed or verified from this workspace.
