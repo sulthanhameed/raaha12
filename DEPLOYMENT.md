@@ -42,9 +42,9 @@ For local database development, from `database/`, use `supabase start` then `sup
 
 ## 2. Configure Supabase Auth
 
-Enable email/password signups. Account now has Sign in (email/password), Create account (password confirmation) and Forgot password. Normal sign-in does not send an email code. Keep email confirmation enabled; this change does not alter hosted signup/security settings. Ensure Confirm Signup and Reset Password email templates include the standard `{{ .ConfirmationURL }}` link rather than a code-only template. No SQL password storage is added.
+Enable email/password signups. Account now has Sign in (email/password), Create account (password confirmation) and Forgot password. Normal sign-in does not send an email code. Disable Confirm email in Supabase Auth (hosted `mailer_autoconfirm=true`; local `auth.email.enable_confirmations=false`). New signups receive a session immediately, without an email link. Email ownership is not verified, so do not treat a stored email as proof of identity or use it to grant staff access. Keep Reset Password templates using the standard `{{ .ConfirmationURL }}` link. No SQL password storage is added.
 
-Configure production Auth SMTP/delivery, Site URL, rate limits and bot protection. Auth confirmation/reset delivery is managed separately from the website business workflow. Do not assume the default trial email service can deliver to every customer in production.
+Configure production Auth SMTP/delivery, Site URL, rate limits and bot protection. Auth password-reset delivery is managed separately from the website business workflow. Do not assume the default trial email service can deliver to every customer in production.
 
 Sign in once, then find that user's UUID in Supabase Authentication. Provision staff using the SQL editor as project owner:
 
@@ -117,7 +117,7 @@ If gateway creation succeeds but the response/database update is interrupted, th
 
 ## 5. Dashboard-only restaurant workflow
 
-Automatic restaurant email notifications have been removed. Use Restaurant admin to view orders, bookings and customer conversations; refresh to load new activity. Staff replies stay inside the website. Supabase Auth confirmation/reset email remains separate and must be configured for production.
+Automatic restaurant email notifications have been removed. Use Restaurant admin to view orders, bookings and customer conversations; refresh to load new activity. Staff replies stay inside the website. Supabase Auth password-reset email remains separate and must be configured for production.
 
 Migration `202612070007_remove_email_notifications.sql` removes notification triggers and the worker RPC, while preserving historical private queue rows, customer identity emails and verified payment capture. Fresh databases must apply migrations 001–007 in order; existing databases apply only missing migrations after reconciling remote history. Never restore the retired notification worker or retry schedule.
 
@@ -170,7 +170,7 @@ npm run build
 
 Before launch:
 - [ ] Apply missing migrations, provision staff, review RLS/security advisories, backups and retention/privacy policies
-- [ ] Verify password sign-in, signup confirmation, recovery-link delivery and synchronized database email with two customer accounts
+- [ ] Verify password sign-in, immediate signup sign-in, recovery-link delivery and synchronized database email with two customer accounts
 - [ ] Test account/cart/order isolation and admin menu/image/status actions on the deployed service
 - [ ] Deploy both functions and confirm allowed origins and invalid-token/forged-proof rejection
 - [ ] Complete a Razorpay **test-mode** payment, duplicate webhook and browser-close recovery

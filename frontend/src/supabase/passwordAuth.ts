@@ -16,9 +16,9 @@ export async function submitPasswordAuth(auth:PasswordClient,mode:AuthMode,input
   return 'Signed in.';
  }
  if(mode==='signup') {
-  const {data,error}=await auth.signUp({email,password:input.password,options:{emailRedirectTo:input.redirectTo}});
+  const {data,error}=await auth.signUp({email,password:input.password});
   if(error)throw error;
-  return data.session?'Account created. You are signed in.':'If this address is eligible, check your email for the account confirmation link. After confirming, sign in with your password.';
+  return data.session?'Account created. You are signed in.':'No sign-in session was returned. Try signing in with your email and password.';
  }
  if(mode==='reset') {
   const {error}=await auth.resetPasswordForEmail(email,{redirectTo:input.redirectTo});

@@ -12,13 +12,15 @@ test('sign in uses email/password only, trimming email but not password',async()
  assert.equal(await submitPasswordAuth(auth,'signin',{...input,password:' password with spaces '}),'Signed in.');
  assert.deepEqual(calls,[{name:'signInWithPassword',args:[{email:'guest@example.test',password:' password with spaces '}]}]);
 });
-test('sign up without session requests confirmation, never claims a login',async()=>{
+test('sign up without session never claims a login or requests email confirmation',async()=>{
  const {auth,calls}=fakeAuth();
- assert.match(await submitPasswordAuth(auth,'signup',input),/confirmation link/);
+ const message=await submitPasswordAuth(auth,'signup',input);
+ assert.match(message,/No sign-in session/);
+ assert.doesNotMatch(message,/confirm|check your email|Account created/i);
  assert.equal(calls[0].name,'signUp');
- assert.deepEqual(calls[0].args[0].options,{emailRedirectTo:input.redirectTo});
+ assert.deepEqual(calls[0].args,[{email:'guest@example.test',password:input.password}]);
 });
-test('sign up can reflect an existing server-side autoconfirm policy without changing it',async()=>{
+test('sign up signs in immediately when Supabase returns an autoconfirmed session',async()=>{
  const {auth}=fakeAuth({session:{access_token:'mock-only'}});
  assert.equal(await submitPasswordAuth(auth,'signup',input),'Account created. You are signed in.');
 });
@@ -44,4 +46,12 @@ test('Auth errors are surfaced and no success is invented',async()=>{
   const {auth}=fakeAuth({error:Error('Auth request rejected')});
   await assert.rejects(()=>submitPasswordAuth(auth,mode,input),/Auth request rejected/);
  }
+});
+
+test('signup UI and local Auth config do not require email confirmation',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const form=readFileSync(new URL('../src/supabase/PasswordForm.tsx',import.meta.url),'utf8');
+ assert.doesNotMatch(form,/confirm your email|confirmation link/i);
+ const config=readFileSync(new URL('../../database/supabase/config.toml',import.meta.url),'utf8');
+ assert.match(config,/enable_confirmations = false/);
 });

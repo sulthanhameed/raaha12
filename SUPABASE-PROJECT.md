@@ -8,7 +8,7 @@ React connects directly using the public project URL/key and RLS. Private paymen
 ## Current architecture
 
 - Postgres migrations 001–007: customers, menu, carts, orders, payment mappings, reservations and customer/staff messages.
-- Supabase Auth: email/password, signup confirmation and password recovery. No local password storage or email-based automatic admin grants.
+- Supabase Auth: email/password with immediate signup sign-in (no email confirmation) and password recovery. No local password storage or email-based automatic admin grants.
 - Edge Functions: `payments` (checkout/verify) and `razorpay-webhook` (signed captured-payment processing).
 - Restaurant admin: explicit trusted user UUID membership; orders, bookings and messages with manual refresh and website-only replies.
 - Storage: public menu images with admin-only uploads.

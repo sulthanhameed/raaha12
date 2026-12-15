@@ -38,7 +38,6 @@ export function PasswordForm({recovery=false,onRecovered=()=>{}}:{recovery?:bool
   </form>
   {active==='reset'&&<button className="account-text-action account-back" type="button" disabled={busy} onClick={()=>switchMode('signin')}>← Back to sign in</button>}
   {notice&&<p className={`account-auth-notice${failed?' is-error':''}`} role={failed?'alert':'status'}>{notice}</p>}
-  {active==='signup'&&<p className="account-form-hint">You may need to confirm your email once before signing in.</p>}
   {!recovery&&<details className="account-auth-help"><summary>Already visited us with an email code?</summary><p>Use “Forgot password?” with the same email to set a password. Your orders and bookings stay with your account.</p></details>}
  </section>;
 }
