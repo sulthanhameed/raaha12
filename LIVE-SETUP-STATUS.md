@@ -19,4 +19,8 @@ Deleting a saved API key is not revocation at its provider. Revoke the previousl
 
 ## Remaining launch checks
 
-Verify final hosted frontend deployment, Auth redirect URLs/confirmation/reset delivery, exact allowed origins, staff provisioning, Storage uploads and Razorpay test-mode checkout/webhook replay. Local tests do not certify real payments or email delivery.
+Verify final hosted frontend deployment, Auth redirect URLs/password-reset delivery, exact allowed origins, staff provisioning, Storage uploads and Razorpay test-mode checkout/webhook replay. Local tests do not certify real payments or email delivery.
+
+## Signup confirmation removal
+
+Hosted Auth now returns `mailer_autoconfirm=true`: new accounts no longer require email confirmation. Email/password signup remains enabled. The update targeted only this setting; password-reset delivery, redirect URLs, staff membership and business records were not modified. Existing unconfirmed accounts were not bulk-updated. Frontend confirmation instructions are removed and local config matches the hosted policy. With this policy, email addresses are not proof of mailbox ownership. No live signup or reset email was generated for testing.

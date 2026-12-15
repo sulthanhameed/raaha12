@@ -2,7 +2,7 @@
 
 1. Open `SUPABASE-PROJECT.md` for your target project `jqaxfarrjchibzlaaaor`, then review database migrations as described in `DEPLOYMENT.md`. For an existing project apply **only missing migrations**, not all files again.
 2. Copy `frontend/.env.example` to `frontend/.env.local` and set the public Supabase project URL and publishable key.
-3. Configure email/password Auth with signup-confirmation/reset links, production redirect URLs, and provision a staff user.
+3. Configure email/password Auth with email confirmation disabled and password-reset links, production redirect URLs, and provision a staff user.
 4. Set private Supabase Function secrets from `database/supabase/functions/.env.example`.
 5. Deploy `payments` and `razorpay-webhook`. Configure Razorpay's captured webhook. Restaurant requests and replies are dashboard-only.
 6. From the repository root:

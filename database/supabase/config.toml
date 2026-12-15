@@ -15,7 +15,8 @@ site_url = "http://localhost:5173"
 enable_signup = true
 [auth.email]
 enable_signup = true
-enable_confirmations = true
+# New accounts sign in immediately; email ownership is not verified.
+enable_confirmations = false
 
 # JWTs are validated explicitly with auth.getUser inside the payment handler.
 # Webhooks use Razorpay HMAC.

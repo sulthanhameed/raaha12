@@ -27,4 +27,4 @@ npm run build
 
 The frontend hosts on Vercel/Netlify; Supabase hosts the backend functions/database. Only the public project URL and publishable key belong in frontend environment variables. Payment/email/service-role secrets remain in Supabase Functions secrets.
 
-The authorized Supabase project has migrations 001–007 applied and two payment Edge Functions deployed. Restaurant email delivery, its secrets and scheduler have been removed. Supabase Auth password/confirmation/recovery flows remain separate. See [LIVE-SETUP-STATUS.md](LIVE-SETUP-STATUS.md) for live status and [DEPLOYMENT.md](DEPLOYMENT.md) for launch checks. Tests do not charge money or send email.
+The authorized Supabase project has migrations 001–007 applied and two payment Edge Functions deployed. Restaurant email delivery, its secrets and scheduler have been removed. Supabase Auth password/recovery flows remain separate; signup no longer requires email confirmation. See [LIVE-SETUP-STATUS.md](LIVE-SETUP-STATUS.md) for live status and [DEPLOYMENT.md](DEPLOYMENT.md) for launch checks. Tests do not charge money or send email.

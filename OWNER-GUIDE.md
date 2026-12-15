@@ -6,7 +6,7 @@ The owner dashboard is at `https://YOUR_WEBSITE_DOMAIN/#/admin`. You can also op
 
 An email address alone does not give admin rights. First sign in to the website using the owner's email. The Supabase project owner must then find that account in Authentication → Users and add its real user UUID to `public.admin_users`, following DEPLOYMENT.md. Never make all customers admins or place a service-role key in the browser. Repeat only for trusted staff.
 
-Migrations 001–007 and both payment functions are deployed on `jqaxfarrjchibzlaaaor`; do not rerun the migrations there. The frontend hosting and owner sign-in/admin provisioning still need verification. Configure Supabase Auth confirmation/reset delivery separately; restaurant notifications are dashboard-only.
+Migrations 001–007 and both payment functions are deployed on `jqaxfarrjchibzlaaaor`; do not rerun the migrations there. The frontend hosting and owner sign-in/admin provisioning still need verification. Configure Supabase Auth password-reset delivery separately; restaurant notifications are dashboard-only.
 
 ## View and manage orders
 
@@ -36,7 +36,7 @@ Customer: return to Account → **Refresh messages** to read the restaurant resp
 
 ## Email and contact channels
 
-There are no automatic restaurant email alerts. Refresh the admin dashboard for orders, bookings and customer messages. Signup confirmation and password-reset links are handled separately by Supabase Auth and go to the customer.
+There are no automatic restaurant email alerts. Refresh the admin dashboard for orders, bookings and customer messages. New signups do not need an email-confirmation link. Password-reset links are handled separately by Supabase Auth and go to the customer.
 
 The Contact page email link opens the visitor's email application. Direct emails arrive in the mailbox, not the website inbox. Calls and WhatsApp are separate channels.
 
@@ -59,4 +59,4 @@ Use the left navigation (compact grid on mobile) to open Orders, Table bookings,
 
 ## Signing in with a password
 
-Account now offers **Sign in** and **Create account** with email/password instead of email codes. Create a password of at least 8 characters and confirm it. New users may need to confirm their email once according to Supabase settings. Existing email-code users should choose **Forgot password?** using the same email address, then open the reset link in that same browser to choose a password. Your original user ID, orders, bookings and admin membership are preserved. Never send your password to staff or enter it in a customer message. Password-recovery delivery uses Supabase Auth email settings, not a restaurant-notification provider.
+Account now offers **Sign in** and **Create account** with email/password instead of email codes. Create a password of at least 8 characters and confirm it. New users are signed in immediately without confirming their email. Email ownership is not verified; an email address alone never grants staff rights. Existing email-code users should choose **Forgot password?** using the same email address, then open the reset link in that same browser to choose a password. Your original user ID, orders, bookings and admin membership are preserved. Never send your password to staff or enter it in a customer message. Password-recovery delivery uses Supabase Auth email settings, not a restaurant-notification provider.
