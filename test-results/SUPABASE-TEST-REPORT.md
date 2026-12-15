@@ -49,3 +49,29 @@ Added Account messaging and admin inbox/replies with on-page owner instructions 
 ## Dashboard presentation upgrade
 
 Added responsive dashboard navigation, overview counts (pending orders/bookings, active paid orders, available dishes), latest-five-orders table, local search/status filters and an on-page daily checklist. Frontend typecheck, production build, 2 hosting tests, database suite and 11 Edge tests passed. No authenticated browser or hosted deployment verification performed for the upgraded presentation.
+
+
+## Authorized hosted notification/messaging rollout
+
+The current authorized target jqaxfarrjchibzlaaaor was inspected before writes: migrations 001–004 only, no customer_messages, three version-1 functions and managed runtime secrets only. Re-ran clean npm install (0 reported vulnerabilities), frontend typecheck, three Deno entrypoint checks, PGlite suite, 11 Edge tests, production build and two hosting tests: all passed.
+
+Updated all three functions with single-file bundles of the checked-in shared source; connector reports ACTIVE version 2. Applied migration 005 as remote 20261209151858 and 006 as remote 20261209151917. Read-only hosted checks: messages RLS true; anonymous SELECT false; anonymous RPC execute false; authenticated direct INSERT false; authenticated RPC execute true; all four notification triggers present; zero admin accounts; empty queue. Source hashes are recorded in LIVE-SETUP-STATUS.md. No live customers/test rows created, no payments/emails sent, no admin rights granted. Email scheduling remains unconfigured because real provider/worker credentials are absent. Metadata and local tests do not certify public-host HTTP behavior, Vercel deployment, live Auth delivery, or real customer/staff flows.
+
+
+## Worker authentication and paused schedule (live)
+
+Verified no prior worker/provider secrets, Vault entries or Cron table before setup. Generated a random worker secret, configured Function Secrets and Vault, set the requested notification recipient, enabled Cron/pg_net, and created the named one-minute job paused within one transaction. Read-only checks confirm nonempty Vault entries and active=false. An unauthenticated HTTP probe returned 401; a Vault-authenticated HTTP probe returned 500 after authentication, consistent with the missing provider credentials. No delivery was tested or certified, and the queue was empty. No customer data or test emails were created. See LIVE-SETUP-STATUS.md for remaining gates. The schedule SQL now defaults fresh installs to paused and rejects replacement of an existing job.
+
+
+## Subsequent Resend test-sender verification
+
+The owner confirmed sultham456@gmail.com is the Resend account email and approved one test. RESEND_API_KEY was saved privately (never written into the repository). MAIL_FROM is now `Raaha Test <onboarding@resend.dev>`, a test-only sender restricted by Resend's test-domain rules; this does not establish ownership of a custom domain.
+
+A temporary worker-secret-protected, fixed-recipient Edge Function sent one idempotent setup-test request to Resend. Supabase pg_net request 3 returned HTTP 200 with accepted=true, providerStatus=200 and email ID `01a27810-3e03-7870-8f9e-7b4783bbb6bf`. This confirms provider acceptance, not inbox delivery. The subject is “Raaha website — email connection test”. No order, booking, Auth account or outbox test record was created. The temporary test function was deleted after the response. The production outbox worker was not invoked, and the named Cron job remains active=false as verified after the test.
+
+Ask the owner to confirm receipt (including spam folder) before any automatic schedule activation. A verified custom sending domain is required before unrestricted production use. The API key shared in chat should be rotated in Resend, then replaced privately in Supabase. Auth login-code delivery remains a separate configuration.
+
+
+## Password sign-in restoration (local)
+
+Replaced Account email-code form with email/password Sign in, Create account, password confirmation, Forgot password and PKCE password-recovery handling. Auth listener opens the recovery form on PASSWORD_RECOVERY. Existing UUIDs, data/RLS and admin checks are unchanged; no hosted Auth security settings were weakened. Cleared account data on identity change/sign-out. Added seven mocked auth action tests for credentials, signup confirmation/session behavior, validation, reset callbacks, updateUser and error propagation. Clean npm install (0 reported vulnerabilities), frontend typecheck, database suite, 11 Edge tests, 7 auth tests, 2 hosting tests, production build and three Deno checks passed. Historical mocked email-code browser checks above do not certify this new form. No authenticated browser test, live Auth emails or final-domain callbacks verified for this update.

@@ -10,12 +10,13 @@
     "build": "npm run build --workspace @raaha/frontend",
     "typecheck": "npm run typecheck --workspace @raaha/frontend",
     "test:db": "node --test database/tests/database.test.mjs",
-    "test": "npm run test:db && npm run test:edge",
+    "test": "npm run test:db && npm run test:edge && npm run test:auth",
     "seed:generate": "node database/scripts/generate-menu-seed.cjs",
     "test:edge": "deno test --config=database/supabase/functions/deno.json --allow-env database/supabase/functions/tests/",
     "check:edge": "deno check --config=database/supabase/functions/deno.json database/supabase/functions/payments/index.ts database/supabase/functions/razorpay-webhook/index.ts database/supabase/functions/send-order-emails/index.ts",
     "supabase:types": "node database/scripts/generate-database-types.mjs",
-    "test:hosting": "npm run build && node --test database/tests/hosting.test.mjs"
+    "test:hosting": "npm run build && node --test database/tests/hosting.test.mjs",
+    "test:auth": "node --test frontend/tests/password-auth.test.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.2",

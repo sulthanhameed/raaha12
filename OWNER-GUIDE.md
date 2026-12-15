@@ -6,7 +6,7 @@ The owner dashboard is at `https://YOUR_WEBSITE_DOMAIN/#/admin`. You can also op
 
 An email address alone does not give admin rights. First sign in to the website using the owner's email. The Supabase project owner must then find that account in Authentication → Users and add its real user UUID to `public.admin_users`, following DEPLOYMENT.md. Never make all customers admins or place a service-role key in the browser. Repeat only for trusted staff.
 
-Deploy migrations 005 and 006, updated functions and frontend before using these new features. Existing database setup is not proof that these new migrations are deployed. Configure Auth email delivery separately from staff notification emails.
+Migrations 005/006 and version-2 functions are now deployed on `jqaxfarrjchibzlaaaor`; do not rerun the migrations there. The frontend hosting and owner sign-in/admin provisioning still need verification. Configure Auth email delivery separately from staff notification emails.
 
 ## View and manage orders
 
@@ -48,10 +48,15 @@ The Contact page's email link opens the visitor's email application addressed to
 - **No email:** use the website dashboard as the source of truth. Check verified Resend sender, API key, worker secret, scheduler and email_outbox errors. Do not paste private keys into chat.
 - **Customer sees no reply:** customer must sign in with the same account and refresh messages.
 
-This is a locally tested implementation. Hosted deployment, owner access and actual email delivery still need verification.
+The database/functions are deployed and metadata/security grants verified. Owner access, hosted frontend interaction and actual email delivery still need verification. No admin accounts or provider secrets were configured during the latest inspection.
 
 ## Dashboard layout
 
 The dashboard opens on **Overview** with live database counts for pending orders, pending table requests, paid active orders and available dishes. Cards lead to the relevant management section. A recent-orders table shows the latest five orders.
 
 Use the left navigation (compact grid on mobile) to open Orders, Table bookings, Customer inbox, Menu categories or Dishes & prices. Orders/bookings support status filtering; search checks the loaded records only. Search and management lists are limited to the latest 200 records, not full database-wide history. Overview counts use exact database counts rather than the loaded management list. Refresh to load new activity.
+
+
+## Signing in with a password
+
+Account now offers **Sign in** and **Create account** with email/password instead of email codes. Create a password of at least 8 characters and confirm it. New users may need to confirm their email once according to Supabase settings. Existing email-code users should choose **Forgot password?** using the same email address, then open the reset link in that same browser to choose a password. Your original user ID, orders, bookings and admin membership are preserved. Never send your password to staff or enter it in a customer message. Password-recovery delivery uses Supabase Auth email settings, not the staff-alert worker.
