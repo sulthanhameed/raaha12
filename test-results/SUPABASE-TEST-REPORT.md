@@ -1,3 +1,5 @@
+> Historical report: restaurant email delivery has since been removed by migration 007. See EMAIL-REMOVAL-TEST-REPORT.md and ../LIVE-SETUP-STATUS.md for current status.
+
 # Supabase-only conversion: current validation
 
 This report supersedes the earlier Express/REST and pre-migration reports in this folder.
@@ -20,7 +22,7 @@ Nullable data handling in Account, admin details and cart loading; obsolete API 
 
 ## Not certified here
 
-Browser API/Auth/payment checkout responses were mocked. Postgres tests use real local semantics but stub Supabase platform schemas. External services were not contacted for a real payment or message. Hosted Supabase migrations, actual Auth email delivery, Storage service upload, Razorpay test-mode capture/webhooks, Resend inbox delivery, Vault/Cron/pg_net scheduling and deployed-origin CORS require the deployment checklist in DEPLOYMENT.md.
+Browser API/Auth/payment checkout responses were mocked. Postgres tests use real local semantics but stub Supabase platform schemas. External services were not contacted for a real payment or message. Hosted Supabase migrations, actual Auth email delivery, Storage service upload, Razorpay test-mode capture/webhooks,  deployed-origin CORS require the deployment checklist in DEPLOYMENT.md.
 
 No real payment or email was sent. Automatic refunds are not part of this version.
 
@@ -61,23 +63,3 @@ Updated all three functions with single-file bundles of the checked-in shared so
 ## Worker authentication and paused schedule (live)
 
 Verified no prior worker/provider secrets, Vault entries or Cron table before setup. Generated a random worker secret, configured Function Secrets and Vault, set the requested notification recipient, enabled Cron/pg_net, and created the named one-minute job paused within one transaction. Read-only checks confirm nonempty Vault entries and active=false. An unauthenticated HTTP probe returned 401; a Vault-authenticated HTTP probe returned 500 after authentication, consistent with the missing provider credentials. No delivery was tested or certified, and the queue was empty. No customer data or test emails were created. See LIVE-SETUP-STATUS.md for remaining gates. The schedule SQL now defaults fresh installs to paused and rejects replacement of an existing job.
-
-
-## Subsequent Resend test-sender verification
-
-The owner confirmed sultham456@gmail.com is the Resend account email and approved one test. RESEND_API_KEY was saved privately (never written into the repository). MAIL_FROM is now `Raaha Test <onboarding@resend.dev>`, a test-only sender restricted by Resend's test-domain rules; this does not establish ownership of a custom domain.
-
-A temporary worker-secret-protected, fixed-recipient Edge Function sent one idempotent setup-test request to Resend. Supabase pg_net request 3 returned HTTP 200 with accepted=true, providerStatus=200 and email ID `01a27810-3e03-7870-8f9e-7b4783bbb6bf`. This confirms provider acceptance, not inbox delivery. The subject is “Raaha website — email connection test”. No order, booking, Auth account or outbox test record was created. The temporary test function was deleted after the response. The production outbox worker was not invoked, and the named Cron job remains active=false as verified after the test.
-
-Ask the owner to confirm receipt (including spam folder) before any automatic schedule activation. A verified custom sending domain is required before unrestricted production use. The API key shared in chat should be rotated in Resend, then replaced privately in Supabase. Auth login-code delivery remains a separate configuration.
-
-
-## Password sign-in restoration (local)
-
-Replaced Account email-code form with email/password Sign in, Create account, password confirmation, Forgot password and PKCE password-recovery handling. Auth listener opens the recovery form on PASSWORD_RECOVERY. Existing UUIDs, data/RLS and admin checks are unchanged; no hosted Auth security settings were weakened. Cleared account data on identity change/sign-out. Added seven mocked auth action tests for credentials, signup confirmation/session behavior, validation, reset callbacks, updateUser and error propagation. Clean npm install (0 reported vulnerabilities), frontend typecheck, database suite, 11 Edge tests, 7 auth tests, 2 hosting tests, production build and three Deno checks passed. Historical mocked email-code browser checks above do not certify this new form. No authenticated browser test, live Auth emails or final-domain callbacks verified for this update.
-
-## Original account presentation restored (password authentication retained)
-
-Compared the original account popup in commit 86a2a85d87036bfa1ee9e554e51d6b5e8a0ada0a. Restored the YOUR DETAILS / Welcome to Raaha treatment, existing Material fields, restaurant button styling and warm light/dark surfaces. Removed the duplicate generic sign-in heading; code-account migration help is now a compact disclosure. This restores the visual language, not the old device-only name storage. Password Auth actions, recovery flow, account data and explicit admin access remain unchanged. No hosted Auth settings, secrets or schema changed.
-
-Validation: clean npm install (0 reported vulnerabilities), frontend typecheck, database suite, 11 Edge tests, 7 password-auth tests, production build and 2 hosting tests passed. Direct Playwright Chromium on desktop 1440×1000 and mobile 390×844: 9 mocked checks passed covering welcome layout, no code field, password input, rejected sign-in feedback, signup mismatch validation/confirmation-required result, reset/back navigation and mobile dark-theme capture. No uncaught browser errors; intercepted Auth calls used token/signup/recover, never OTP. All Supabase browser requests were mocked and no real account or email was created. Screenshots and account-restored-browser-report.json are in this folder. Google font availability may differ from the hosted site. Real Auth delivery remains outside this visual regression test.

@@ -1,6 +1,6 @@
 # Raaha — React + Supabase
 
-The React website uses Supabase Postgres, Auth and Storage directly with row-level security. Supabase Edge Functions handle Razorpay checkout verification/webhooks and paid-order emails to **sultham456@gmail.com**.
+The React website uses Supabase Postgres, Auth and Storage directly with row-level security. Supabase Edge Functions handle Razorpay checkout verification and webhooks. Orders, bookings and customer messages are managed inside the website; automatic restaurant email notifications are removed.
 
 **No Express process, separate API host, or Render deployment is needed.**
 
@@ -27,4 +27,4 @@ npm run build
 
 The frontend hosts on Vercel/Netlify; Supabase hosts the backend functions/database. Only the public project URL and publishable key belong in frontend environment variables. Payment/email/service-role secrets remain in Supabase Functions secrets.
 
-The frontend is configured for the authorized raaha12 Supabase project; all four migrations and three Edge Functions are deployed. Razorpay, Resend, production Auth redirects/origins and the email schedule still need configuration. See [SUPABASE-PROJECT.md](SUPABASE-PROJECT.md) for verified live status. Tests use local Postgres and mocked external services; they do not charge money or send real email. Configure cron for durable email retries and finish the live test-mode launch checklist before accepting payments.
+The authorized Supabase project has migrations 001–007 applied and two payment Edge Functions deployed. Restaurant email delivery, its secrets and scheduler have been removed. Supabase Auth password/confirmation/recovery flows remain separate. See [LIVE-SETUP-STATUS.md](LIVE-SETUP-STATUS.md) for live status and [DEPLOYMENT.md](DEPLOYMENT.md) for launch checks. Tests do not charge money or send email.

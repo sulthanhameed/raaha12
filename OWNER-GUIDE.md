@@ -6,13 +6,13 @@ The owner dashboard is at `https://YOUR_WEBSITE_DOMAIN/#/admin`. You can also op
 
 An email address alone does not give admin rights. First sign in to the website using the owner's email. The Supabase project owner must then find that account in Authentication → Users and add its real user UUID to `public.admin_users`, following DEPLOYMENT.md. Never make all customers admins or place a service-role key in the browser. Repeat only for trusted staff.
 
-Migrations 005/006 and version-2 functions are now deployed on `jqaxfarrjchibzlaaaor`; do not rerun the migrations there. The frontend hosting and owner sign-in/admin provisioning still need verification. Configure Auth email delivery separately from staff notification emails.
+Migrations 001–007 and both payment functions are deployed on `jqaxfarrjchibzlaaaor`; do not rerun the migrations there. The frontend hosting and owner sign-in/admin provisioning still need verification. Configure Supabase Auth confirmation/reset delivery separately; restaurant notifications are dashboard-only.
 
 ## View and manage orders
 
 1. Sign in and open Restaurant admin → **orders**.
 2. Press **Refresh** for new requests.
-3. Open **View order items & customer** for dishes, quantity, customer contact, payment reference and notification delivery state.
+3. Open **View order items & customer** for dishes, quantity, customer contact, payment reference.
 4. Check payment status independently. A pending/new order is not proof of payment.
 5. Set status to confirmed, preparing, ready, completed or cancelled as appropriate.
 6. Customers see their updated status after pressing **Account → Refresh orders & table requests**.
@@ -34,21 +34,21 @@ Owner: Restaurant admin → **messages** → select customer conversation (email
 
 Customer: return to Account → **Refresh messages** to read the restaurant response. Replies stay in the website; no automatic customer email is sent. Neither party receives live push notifications. Each view shows the latest 200 accessible messages; older conversations may require project-owner review in Supabase until pagination is implemented.
 
-## What goes to sultham456@gmail.com?
+## Email and contact channels
 
-When provider secrets and the scheduled email worker are configured: new orders, captured payments, booking requests, customer messages, signups and first email-verification events queue staff alerts. Staff replies remain in the website. Verification links/OTPs go only to the customer's own email address. Customer passwords and tokens are never included in staff alerts.
+There are no automatic restaurant email alerts. Refresh the admin dashboard for orders, bookings and customer messages. Signup confirmation and password-reset links are handled separately by Supabase Auth and go to the customer.
 
-The Contact page's email link opens the visitor's email application addressed to this inbox. Those direct emails appear in your mailbox, not the website inbox. Calls and WhatsApp are separate channels.
+The Contact page email link opens the visitor's email application. Direct emails arrive in the mailbox, not the website inbox. Calls and WhatsApp are separate channels.
 
 ## Troubleshooting
 
 - **Admin access required:** check that the signed-in Auth user UUID is in admin_users. The inbox recipient is not automatically an admin.
 - **Table/customer_messages missing:** apply the new migrations in order after reconciling existing migration history.
 - **No new requests:** press Refresh; check the customer used the same Supabase project and completed submission.
-- **No email:** use the website dashboard as the source of truth. Check verified Resend sender, API key, worker secret, scheduler and email_outbox errors. Do not paste private keys into chat.
+- **No alerts:** automatic restaurant email alerts are removed. Use the website dashboard and press Refresh.
 - **Customer sees no reply:** customer must sign in with the same account and refresh messages.
 
-The database/functions are deployed and metadata/security grants verified. Owner access, hosted frontend interaction and actual email delivery still need verification. No admin accounts or provider secrets were configured during the latest inspection.
+The database/functions are deployed and metadata/security grants verified. Owner access and hosted frontend interaction still need verification. No admin membership was automatically granted.
 
 ## Dashboard layout
 
@@ -59,4 +59,4 @@ Use the left navigation (compact grid on mobile) to open Orders, Table bookings,
 
 ## Signing in with a password
 
-Account now offers **Sign in** and **Create account** with email/password instead of email codes. Create a password of at least 8 characters and confirm it. New users may need to confirm their email once according to Supabase settings. Existing email-code users should choose **Forgot password?** using the same email address, then open the reset link in that same browser to choose a password. Your original user ID, orders, bookings and admin membership are preserved. Never send your password to staff or enter it in a customer message. Password-recovery delivery uses Supabase Auth email settings, not the staff-alert worker.
+Account now offers **Sign in** and **Create account** with email/password instead of email codes. Create a password of at least 8 characters and confirm it. New users may need to confirm their email once according to Supabase settings. Existing email-code users should choose **Forgot password?** using the same email address, then open the reset link in that same browser to choose a password. Your original user ID, orders, bookings and admin membership are preserved. Never send your password to staff or enter it in a customer message. Password-recovery delivery uses Supabase Auth email settings, not a restaurant-notification provider.

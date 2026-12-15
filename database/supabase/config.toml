@@ -18,10 +18,8 @@ enable_signup = true
 enable_confirmations = true
 
 # JWTs are validated explicitly with auth.getUser inside the payment handler.
-# Webhooks use Razorpay HMAC; email workers use a private scheduling secret.
+# Webhooks use Razorpay HMAC.
 [functions.payments]
 verify_jwt = false
 [functions.razorpay-webhook]
-verify_jwt = false
-[functions.send-order-emails]
 verify_jwt = false

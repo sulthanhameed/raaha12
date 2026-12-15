@@ -130,5 +130,23 @@ test('Supabase schema, RPC validation and customer/admin isolation', async () =>
   await assert.rejects(()=>db.query('select * from public.customer_messages'),/permission denied/);
   await assert.rejects(()=>db.query("select public.send_customer_message($1,'Anonymous')",[alice]),/permission denied/);
 
+
+  await db.exec('reset role');
+  const historicalQueue=(await db.query('select count(*)::int as n from public.email_outbox')).rows[0].n;
+  await db.exec(readFileSync('database/supabase/migrations/202612070007_remove_email_notifications.sql','utf8'));
+  assert.equal((await db.query("select to_regprocedure('public.claim_order_emails()') as fn")).rows[0].fn,null,'retired worker RPC removed');
+  assert.equal((await db.query("select count(*)::int as n from pg_trigger where tgname in ('notify_restaurant_order','notify_restaurant_reservation','notify_restaurant_customer','notify_customer_message')")).rows[0].n,0);
+  await login(bob);
+  await db.query("select public.send_customer_message($1,'No email should be queued')",[bob]);
+  await db.query("insert into public.profiles(id,name,phone) values($1,'Bob','9876543210') on conflict(id) do update set name='Bob',phone='9876543210'",[bob]);
+  await db.query('select public.place_order($1::jsonb,gen_random_uuid())',[items]);
+  await db.query("select public.reserve_table('Bob','9876543210','2',(now() at time zone 'Asia/Kolkata')::date+3,'13:00','No email',gen_random_uuid())");
+  await db.exec('reset role');
+  await db.query("update auth.users set email_confirmed_at=now() where id=$1",[bob]);
+  await db.query("select public.record_captured_payment('order_test','pay_test',26000,'INR')");
+  assert.equal((await db.query('select count(*)::int as n from public.email_outbox')).rows[0].n,historicalQueue,'records preserved but no new email events queued');
+  assert.equal((await db.query('select payment_status from public.orders where id=$1',[orderId])).rows[0].payment_status,'paid','payment verification preserved');
+  assert.equal((await db.query('select email from public.customer_emails where user_id=$1',[bob])).rows[0].email,'bob@example.test','identity email sync preserved');
+
  } finally { await db.close(); }
 });
