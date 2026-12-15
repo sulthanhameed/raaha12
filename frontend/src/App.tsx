@@ -818,7 +818,8 @@ function Site() {
   const [searchTerm, setSearchTerm] = useState('');
   const [accountOpen, setAccountOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
-  const { user } = useAuth();
+  const { user, recovery } = useAuth();
+  useEffect(()=>{if(recovery)setAccountOpen(true);},[recovery]);
   const [snackbar, setSnackbar] = useState<{ message: string; actionLabel?: string } | null>(null);
   const { cart, setCart, cartReady, cartError } = useCart();
   const [checkoutBusy, setCheckoutBusy] = useState(false);

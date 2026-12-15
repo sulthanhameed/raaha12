@@ -39,7 +39,7 @@ For local database development, from `database/`, use `supabase start` then `sup
 
 ## 2. Configure Supabase Auth
 
-Enable email signups. Configure the Magic Link email template to show `{{ .Token }}` as the sign-in code. If a separate Confirm Signup template is used, include the token there too. The UI verifies email codes, avoiding hash-router link callback conflicts.
+Enable email/password signups. Account now has Sign in (email/password), Create account (password confirmation) and Forgot password. Normal sign-in does not send an email code. Keep email confirmation enabled; this change does not alter hosted signup/security settings. Ensure Confirm Signup and Reset Password email templates include the standard `{{ .ConfirmationURL }}` link rather than a code-only template. No SQL password storage is added.
 
 Configure production Auth SMTP/delivery, Site URL, rate limits and bot protection. Auth login email delivery is separate from the Resend order-notification function below. Do not assume the default trial email service can deliver to every customer in production.
 
@@ -192,7 +192,7 @@ npm run build
 
 Before launch:
 - [ ] Apply missing migrations, provision staff, review RLS/security advisories, backups and retention/privacy policies
-- [ ] Verify real login-code delivery and synchronized database email with two customer accounts
+- [ ] Verify password sign-in, signup confirmation, recovery-link delivery and synchronized database email with two customer accounts
 - [ ] Test account/cart/order isolation and admin menu/image/status actions on the deployed service
 - [ ] Deploy all three functions and confirm allowed origins and invalid-token/forged-proof rejection
 - [ ] Complete a Razorpay **test-mode** payment, duplicate webhook and browser-close recovery
@@ -216,7 +216,7 @@ The public Contact email link also opens `mailto:sultham456@gmail.com`. There is
 
 ### Deploying this change
 
-This code change is locally tested, not yet applied to the hosted project. First redeploy all three functions (`payments`, `razorpay-webhook`, `send-order-emails`) from `database/`, because each imports the shared email processor. Then apply only `202612070005_restaurant_notifications.sql` using the authorized project SQL editor or reconciled CLI migration history. Do not rerun migrations 001–004. The processor remains compatible with existing payment jobs while rolling out.
+For the authorized target `jqaxfarrjchibzlaaaor`, migrations 005/006 are now applied and all three functions are ACTIVE at version 2; do not reapply them. See SUPABASE-PROJECT.md for the remote version map. For a fresh target, first deploy all three functions (`payments`, `razorpay-webhook`, `send-order-emails`) from `database/`, because each imports the shared email processor. Then apply only `202612070005_restaurant_notifications.sql` using the authorized project SQL editor or reconciled CLI migration history. Do not rerun migrations 001–004. The processor remains compatible with existing payment jobs while rolling out.
 
 Set `ORDER_NOTIFICATION_EMAIL=sultham456@gmail.com`, a verified `MAIL_FROM`, `RESEND_API_KEY` and `EMAIL_WORKER_SECRET` in Supabase secrets. Enable the Vault/Cron schedule in `database/supabase/email-schedule.sql`: it is required for bookings/signup/new-order notifications, not just payment retries. These database triggers only enqueue jobs; they do not call the email provider directly. Processing claims up to three jobs per invocation, retries failures up to ten attempts, and requires monitoring under load. No historical signup/order/booking events are backfilled.
 
@@ -225,8 +225,33 @@ The queue remains protected by RLS and service/admin grants; customers cannot en
 
 ## Owner dashboard and two-way messages (migration 006)
 
-After migration 005, apply `202612070006_customer_messages.sql`. Deploy the updated frontend and all three shared-source Edge Functions. This branch has not applied either migration to the hosted project. Migration 006 depends on 005. Customer-message email alerts use the same Resend secrets/worker/schedule; website messages and replies do not require email delivery to work.
+After migration 005, apply `202612070006_customer_messages.sql`. Deploy the updated frontend and all three shared-source Edge Functions. Both migrations are already applied to `jqaxfarrjchibzlaaaor`; these steps are only for other/fresh targets or deliberately reconciled deployments. Migration 006 depends on 005. Customer-message email alerts use the same Resend secrets/worker/schedule; website messages and replies do not require email delivery to work.
 
 See `OWNER-GUIDE.md` for daily operation. A customer's message queues a staff notification to the configured restaurant inbox. Staff replies are stored in the website, not automatically emailed. Customers must reopen Account and refresh messages. There is no realtime subscription, unread tracking, attachment support, or automated email parsing. Messages are limited to 2,000 characters and 30 sends per sender per hour. The inbox shows the latest 200 messages across accessible conversations (not full paginated history); older records remain in Supabase. Account shows the latest 20 orders/requests. Do not use this interface as an unlimited historical CRM.
 
 RLS restricts message reads to the conversation customer or authorized admins. The only browser write path is a security-definer RPC that validates authenticated identity, recipient access, length and durable rate limits. Clients cannot choose sender role or modify/delete existing messages. No automatic admin grants are made based on an email address. Project owners must provision trusted staff explicitly.
+
+
+## Prepared email scheduler: activation gate
+
+For jqaxfarrjchibzlaaaor, EMAIL_WORKER_SECRET, the matching Vault entries, Cron and pg_net are now set up. The named job exists but is PAUSED. Do not rerun email-schedule.sql on this target. The checked-in script now also prepares fresh installations paused and refuses to replace an existing named job.
+
+Before activation, add real RESEND_API_KEY and a verified MAIL_FROM privately in Supabase, confirm the recipient and review email_outbox for pending jobs. Run an explicitly approved delivery test; authenticated configuration probes are not delivery certification. Only then enable the existing job in the SQL Editor:
+
+```sql
+select cron.alter_job(jobid, active := true)
+from cron.job where jobname='raaha-order-email-retry';
+```
+
+Pause with the same query using active := false. Enabling can send notifications queued since setup. Staff replies are still website-only, and customer verification codes are never sent to the staff inbox. The worker's current 500 response after successful authentication is expected until Resend sender/API credentials are configured; do not interpret this as delivery success.
+
+
+## Email/password account flow
+
+The Account form uses Supabase signInWithPassword/signUp, not signInWithOtp/verifyOtp. New passwords must be 8–128 characters and match confirmation; existing shorter passwords can still be submitted for sign-in (server policy decides validity). Passwords are handled only by Supabase Auth, never stored in profiles, orders, messages, logs or restaurant email notifications. Admin membership/RLS are unchanged.
+
+Existing email-code accounts: select Forgot password with the same email address, open the reset email in the same browser and set a password. Do not create a duplicate account or change user UUIDs, because ownership of orders/bookings/messages uses the existing UUID.
+
+Set Supabase Auth Site URL and allowed Redirect URLs to the exact hosted frontend origin/path. The PKCE callback uses origin + pathname (no HashRouter fragment); the PASSWORD_RECOVERY event opens the Account dialog with the new-password form. Same-browser access is needed for the stored PKCE verifier. Expired/mismatched links should be replaced by requesting a new reset link from that browser. Confirm-signup/reset templates must contain ConfirmationURL links; if the project previously used code-only templates, update those privately in the dashboard.
+
+Auth confirmation/recovery delivery is separate from the Resend staff-notification Edge Function. Saving RESEND_API_KEY for the worker does not configure Supabase Auth SMTP. No hosted templates, redirect allowlist, password policy or email-confirmation settings were changed by this frontend update. Final-domain configuration and real Auth delivery remain to be verified; no actual signup/reset emails were sent by local tests. Use Node 22.18+ for the TypeScript-stripping auth unit tests (`npm run test:auth`).

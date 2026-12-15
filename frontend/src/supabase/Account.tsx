@@ -4,10 +4,11 @@ import { Link } from 'react-router-dom';
 import { useAuth } from './BackendProvider';
 import { supabase, errorMessage } from './client';
 import {Messages} from './Messages';
+import {PasswordForm} from './PasswordForm';
 
 type RequestRow = { id: string; status: string; created_at: string; total?: number; payment_status?:string; visit_date?: string; visit_time?: string };
 export function Account({ onNavigate }: { onNavigate: () => void }) {
-  const { user } = useAuth();
+  const { user, recovery, finishRecovery } = useAuth();
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState('');
@@ -17,6 +18,7 @@ export function Account({ onNavigate }: { onNavigate: () => void }) {
   const [orders, setOrders] = useState<RequestRow[]>([]);
   const [reservations, setReservations] = useState<RequestRow[]>([]);
   useEffect(() => {
+    setName('');setPhone('');setAdmin(false);setOrders([]);setReservations([]);setMessage('');
     if (!user || !supabase) return;
     let live = true;
     accountData(user.id).then(data=>{
@@ -26,24 +28,6 @@ export function Account({ onNavigate }: { onNavigate: () => void }) {
     }).catch(e=>{if(live)setMessage(errorMessage(e));});
     return () => { live = false; };
   }, [user?.id,version]);
-  const login = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault(); if (!supabase) return; setBusy(true); setMessage('');
-    try {
-      // Email OTP avoids hash-router conflicts and redirect allowlist issues.
-      const form = new FormData(event.currentTarget);
-      const email = String(form.get('email')).trim();
-      const code = String(form.get('code') || '').trim();
-      if (code) {
-        const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' });
-        if (error) throw error;
-        setMessage('Signed in.');
-      } else {
-        const { error } = await supabase.auth.signInWithOtp({ email });
-        if (error) throw error;
-        setMessage('Check your email for a sign-in code, then enter it below.');
-      }
-    } catch (e) { setMessage(errorMessage(e)); } finally { setBusy(false); }
-  };
   const save = async (event: FormEvent) => {
     event.preventDefault(); if (!supabase || !user) return; setBusy(true);
     try { unwrap(await db().from('profiles').upsert({id:user.id,name:name.trim(),phone:phone.trim()}));setMessage('Profile saved.'); }
@@ -52,11 +36,7 @@ export function Account({ onNavigate }: { onNavigate: () => void }) {
   if (!supabase) return <p>Set up Supabase using DEPLOYMENT.md to enable customer accounts.</p>;
   return <div className="backend-stack"><h2>{user ? 'Your account' : 'Sign in to Raaha'}</h2>
     {message && <p role="status">{message}</p>}
-    {!user ? <form onSubmit={login} className="backend-stack">
-      <label>Email<input name="email" type="email" required autoComplete="email" /></label>
-      <label>Email code (leave empty to request one)<input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,10}" /></label>
-      <button className="btn btn-dark" disabled={busy}>{busy ? 'Please wait…' : 'Send code / Sign in'}</button>
-    </form> : <>
+    {!user || recovery ? <PasswordForm key={recovery?'recovery':'login'} recovery={recovery} onRecovered={()=>{finishRecovery();setMessage('Password saved. You are signed in.');}}/> : <>
       <p>{user.email}</p>
       <form onSubmit={save} className="backend-stack">
         <label>Name<input value={name} maxLength={100} onChange={e => setName(e.target.value)} required /></label>
