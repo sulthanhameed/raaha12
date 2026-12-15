@@ -1272,3 +1272,27 @@ h2 em,h1 em{
 .admin-main .backend-record{background:#fffdf7;border-color:#d4dacb}.admin-main .backend-record h3{margin:0 0 12px}.admin-main details li{margin:12px 0;line-height:1.7;font-size:13px}.admin-main details summary{font-weight:600;cursor:pointer}
 .admin-main button:focus-visible,.admin-main a:focus-visible{outline:3px solid #8a651e;outline-offset:3px}
 @media(max-width:760px){.admin-heading{flex-direction:column}.admin-workspace{grid-template-columns:minmax(0,1fr);gap:20px}.admin-sidebar{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:10px}.admin-sidebar button{padding:12px 10px;font-size:12px}.admin-section-heading{align-items:flex-start}.admin-stat{padding:16px}.admin-stat strong{font-size:32px}.admin-table th,.admin-table td{padding:12px 8px}}
+
+/* Original restaurant account popup, with real password authentication retained. */
+.account-welcome h2{line-height:1.02}
+.account-welcome>p{max-width:420px;color:var(--muted);font-size:13px;line-height:1.8;margin:0}
+.account-auth-switch{display:flex;gap:26px;margin-top:26px;border-bottom:1px solid var(--line)}
+.account-auth-switch button{position:relative;padding:12px 0;border:0;background:none;color:var(--muted);font-size:12px;font-weight:700}
+.account-auth-switch button[aria-pressed="true"]{color:var(--ink)}
+.account-auth-switch button[aria-pressed="true"]::after{position:absolute;content:"";height:2px;bottom:-1px;left:0;right:0;background:var(--accent)}
+.account-auth-form{margin-bottom:0}
+.account-dialog .m3-field input{width:100%;min-height:54px;padding:0 16px;border:1px solid var(--md-sys-color-outline);border-radius:var(--md-sys-shape-corner-medium);background:var(--md-sys-color-surface-container-lowest);color:var(--ink);font-size:13px}
+.account-dialog .m3-field input:focus{outline:none;border-color:var(--md-sys-color-primary);box-shadow:0 0 0 2px rgba(184,123,47,.25)}
+.account-text-action{padding:0;border:0;background:none;color:var(--accent-deep);font-size:12px;text-decoration:underline;text-underline-offset:4px}
+.account-forgot{justify-self:end;margin-top:-5px}
+.account-submit{gap:24px;min-width:164px}
+.account-back{margin-top:24px}
+.account-form-hint{display:block;color:var(--muted);font-size:11px;line-height:1.8;margin:0}
+p.account-form-hint{margin-top:18px}
+.account-auth-help{margin-top:25px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:11px;line-height:1.8}
+.account-auth-help summary{cursor:pointer}.account-auth-help p{margin:10px 0 0}
+.account-auth-notice{border:1px solid var(--line);border-radius:12px;background:var(--surface-soft);padding:14px 16px;color:var(--ink);font-size:12px;line-height:1.8;margin:20px 0 0;overflow-wrap:anywhere}
+.account-auth-notice.is-error{border-color:var(--accent-deep)}
+.account-auth button:disabled{opacity:.55;cursor:wait}
+.account-auth button:focus-visible,.account-auth summary:focus-visible{outline:2px solid var(--accent);outline-offset:5px}
+@media(max-width:480px){.account-auth-switch{gap:24px}.account-dialog .account-submit{width:100%;justify-content:space-between}.account-welcome>p{max-width:32ch}}

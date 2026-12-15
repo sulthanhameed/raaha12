@@ -1,0 +1,21 @@
+{
+  "mocked": true,
+  "checks": [
+    "desktop: original welcome heading, labeled password login, no code field, dialog fits viewport",
+    "desktop: mocked password sign-in error rendered",
+    "desktop: signup validates confirmation and handles mocked confirmation-required result",
+    "desktop: mocked reset request and back navigation work",
+    "mobile: original welcome heading, labeled password login, no code field, dialog fits viewport",
+    "mobile: mocked password sign-in error rendered",
+    "mobile: signup validates confirmation and handles mocked confirmation-required result",
+    "mobile: mocked reset request and back navigation work",
+    "mobile: dark-theme rendering captured"
+  ],
+  "uncaughtErrors": [],
+  "authPaths": [
+    "/auth/v1/token",
+    "/auth/v1/signup",
+    "/auth/v1/recover"
+  ],
+  "realEmailsSent": false
+}

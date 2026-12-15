@@ -34,13 +34,13 @@ export function Account({ onNavigate }: { onNavigate: () => void }) {
     catch(e){setMessage(errorMessage(e));}finally{setBusy(false);}
   };
   if (!supabase) return <p>Set up Supabase using DEPLOYMENT.md to enable customer accounts.</p>;
-  return <div className="backend-stack"><h2>{user ? 'Your account' : 'Sign in to Raaha'}</h2>
+  if(!user || recovery)return <PasswordForm key={recovery?'recovery':'login'} recovery={recovery} onRecovered={()=>{finishRecovery();setMessage('Password saved. You are signed in.');}}/>;
+  return <div className="backend-stack account-profile"><header className="account-welcome"><span className="eyebrow">YOUR DETAILS</span><h2>At home at <em>Raaha.</em></h2><p>Your details, orders and a little time around our table.</p></header>
     {message && <p role="status">{message}</p>}
-    {!user || recovery ? <PasswordForm key={recovery?'recovery':'login'} recovery={recovery} onRecovered={()=>{finishRecovery();setMessage('Password saved. You are signed in.');}}/> : <>
       <p>{user.email}</p>
       <form onSubmit={save} className="backend-stack">
-        <label>Name<input value={name} maxLength={100} onChange={e => setName(e.target.value)} required /></label>
-        <label>Phone<input value={phone} maxLength={30} onChange={e => setPhone(e.target.value)} type="tel" /></label>
+        <label className="m3-field"><span>Your name</span><input value={name} maxLength={100} onChange={e => setName(e.target.value)} required /></label>
+        <label className="m3-field"><span>Phone number</span><input value={phone} maxLength={30} onChange={e => setPhone(e.target.value)} type="tel" /></label>
         <button className="btn btn-dark" disabled={busy}>Save profile</button>
       </form>
       {admin && <Link to="/admin" onClick={onNavigate}>Open restaurant admin</Link>}
@@ -52,6 +52,5 @@ export function Account({ onNavigate }: { onNavigate: () => void }) {
       {reservations.map(r => <p key={r.id}>#{r.id.slice(0,8)} · {r.visit_date} {r.visit_time} · {r.status}</p>)}
       <Messages key={user.id} staff={admin}/>
       <button className="btn btn-outline" onClick={async () => { const { error } = await supabase!.auth.signOut(); setMessage(error ? error.message : 'Signed out.'); }}>Sign out</button>
-    </>}
   </div>;
 }
