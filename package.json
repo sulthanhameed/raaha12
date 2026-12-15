@@ -13,7 +13,7 @@
     "test": "npm run test:db && npm run test:edge && npm run test:auth",
     "seed:generate": "node database/scripts/generate-menu-seed.cjs",
     "test:edge": "deno test --config=database/supabase/functions/deno.json --allow-env database/supabase/functions/tests/",
-    "check:edge": "deno check --config=database/supabase/functions/deno.json database/supabase/functions/payments/index.ts database/supabase/functions/razorpay-webhook/index.ts database/supabase/functions/send-order-emails/index.ts",
+    "check:edge": "deno check --config=database/supabase/functions/deno.json database/supabase/functions/payments/index.ts database/supabase/functions/razorpay-webhook/index.ts",
     "supabase:types": "node database/scripts/generate-database-types.mjs",
     "test:hosting": "npm run build && node --test database/tests/hosting.test.mjs",
     "test:auth": "node --test frontend/tests/password-auth.test.mjs"

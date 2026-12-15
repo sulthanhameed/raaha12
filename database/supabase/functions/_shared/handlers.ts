@@ -1,14 +1,12 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.120.0';
-import { HttpError, validHmac, verifyCaptured, secretMatches, type GatewayPayment, type PaymentRow } from './security.ts';
-export type Config = { origins: string[]; keyId: string; keySecret: string; webhookSecret: string; workerSecret: string };
+import { HttpError, validHmac, verifyCaptured, type GatewayPayment, type PaymentRow } from './security.ts';
+export type Config = { origins: string[]; keyId: string; keySecret: string; webhookSecret: string };
 export type Dependencies = {
   config: Config;
   service: SupabaseClient;
   authenticate: (token: string) => Promise<{ id: string; email?: string; db: SupabaseClient } | null>;
   createGatewayOrder: (amount: number, receipt: string) => Promise<{ id: string }>;
   fetchPayment: (id: string) => Promise<GatewayPayment>;
-  afterCapture: () => void;
-  drainEmails: () => Promise<void>;
 };
 export function take<T>(result: { data: T; error: { message: string } | null }): T {
   if (result.error) throw new HttpError(400, result.error.message);
@@ -44,7 +42,7 @@ export function createHandlers(deps: Dependencies) {
     if(!expected)throw new HttpError(404,'Payment order not found.');
     verifyCaptured(payment,expected);
     const id=take(await service.rpc('record_captured_payment',{p_razorpay_order_id:payment.order_id,p_payment_id:payment.id,p_amount:Number(payment.amount),p_currency:payment.currency}));
-    deps.afterCapture();return id;
+    return id;
   };
   const guard = (handler:(request:Request)=>Promise<unknown>,browser:boolean) => async (request: Request):Promise<Response> => {
     const origin=request.headers.get('origin');
@@ -128,10 +126,5 @@ export function createHandlers(deps: Dependencies) {
     }
     return {received:true};
   },false);
-  const emails=guard(async request=>{
-    if(!config.workerSecret)throw new HttpError(503,'Email worker is not configured.');
-    if(!await secretMatches(request.headers.get('x-worker-secret'),config.workerSecret))throw new HttpError(401,'Unauthorized email worker.');
-    await deps.drainEmails();return {processed:true};
-  },false);
-  return {payments,webhook,emails};
+  return {payments,webhook};
 }

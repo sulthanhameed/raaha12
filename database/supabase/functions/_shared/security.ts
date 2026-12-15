@@ -12,14 +12,6 @@ export async function validHmac(message: string | Uint8Array, signature: string 
   const data = typeof message === 'string' ? new TextEncoder().encode(message) : message;
   return crypto.subtle.verify('HMAC', key, bytes, data as BufferSource);
 }
-export async function secretMatches(actual: string | null, expected: string): Promise<boolean> {
-  if (!actual || !expected) return false;
-  const encode = (s: string) => new TextEncoder().encode(s);
-  const [a,b] = await Promise.all([crypto.subtle.digest('SHA-256',encode(actual)),crypto.subtle.digest('SHA-256',encode(expected))]);
-  let different=0;const x=new Uint8Array(a),y=new Uint8Array(b);
-  for(let i=0;i<x.length;i++)different|=x[i]^y[i];
-  return different===0;
-}
 export type GatewayPayment = { id: string; order_id: string; amount: number; currency: string; status: string; captured: boolean };
 export type PaymentRow = { order_id: string; razorpay_order_id: string | null; amount_paise: number; currency: string; state: string };
 export function verifyCaptured(payment: GatewayPayment, expected: PaymentRow) {

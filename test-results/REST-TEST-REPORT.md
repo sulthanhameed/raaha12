@@ -1,3 +1,5 @@
+> Historical report: restaurant email delivery has since been removed by migration 007. See EMAIL-REMOVAL-TEST-REPORT.md and ../LIVE-SETUP-STATUS.md for current status.
+
 # React / Express / Razorpay conversion validation
 
 ## Automated checks
@@ -15,6 +17,6 @@ Local Postgres tests apply all three migrations with test-only Supabase-owned Au
 
 No real payment was taken, no email was sent, and no live database or hosting account was configured. Gateway, browser checkout, identity endpoints and email delivery were mocked in integration tests. Postgres/RLS semantics were tested locally in PGlite, not against a hosted Supabase project.
 
-Real Razorpay test-mode checkout/webhooks, verified email delivery to the requested inbox, SMTP/Resend sender-domain setup, actual Auth email delivery and deployed CORS must pass the launch checklist in DEPLOYMENT.md before production use.
+Real Razorpay test-mode checkout/webhooks, verified email delivery to the requested inbox,  actual Auth email delivery and deployed CORS must pass the launch checklist in DEPLOYMENT.md before production use.
 
 Earlier reports in this folder describe previous architecture versions and should not be used as certification of this conversion.

@@ -58,7 +58,7 @@ export function Admin() {
     <header className="admin-heading"><div><Link to="/">← Restaurant home</Link><span className="admin-eyebrow">RAAHA / RESTAURANT OPERATIONS</span><h1>Restaurant dashboard</h1><p>Orders, tables and conversations. One place to run your restaurant.</p></div><span className="admin-owner">{user?.email||'Staff sign-in required'}</span></header>
     {!checked ? <p>Checking access…</p> : !allowed ? <p role="alert">Administrator access required. Sign in using the Account button with an account provisioned as an admin.</p> : <>
       <p>Latest 200 records per view. Orders and table requests require manual confirmation. Payment status is separate from restaurant fulfillment. Refunds must be managed and reconciled in Razorpay; changing an order status does not refund money.</p>
-      <details className="backend-record"><summary>How to manage customer requests</summary><ol><li>Orders: open “View order items & customer” to see items, contact and payment details. Confirm payment separately before preparing an order.</li><li>Reservations: read the customer’s message, date, time and guests. Select confirmed, cancelled or completed as appropriate.</li><li>Messages: choose a customer conversation and send a reply. Customers read replies from Account → Messages.</li><li>Use Refresh to load the latest requests. Status changes appear in the customer’s Account after they refresh.</li><li>Email alerts to sultham456@gmail.com require the configured email provider and scheduled worker. This dashboard remains the source of truth.</li></ol></details>
+      <details className="backend-record"><summary>How to manage customer requests</summary><ol><li>Orders: open “View order items & customer” to see items, contact and payment details. Confirm payment separately before preparing an order.</li><li>Reservations: read the customer’s message, date, time and guests. Select confirmed, cancelled or completed as appropriate.</li><li>Messages: choose a customer conversation and send a reply. Customers read replies from Account → Messages.</li><li>Use Refresh to load the latest requests. Status changes appear in the customer’s Account after they refresh.</li><li>Automatic email alerts are disabled. Use this dashboard to review requests and reply to customers.</li></ol></details>
       <div className="admin-workspace"><nav className="admin-sidebar" aria-label="Dashboard sections">{sections.map(section=><button type="button" disabled={busy} aria-current={tab===section.id?'page':undefined} key={section.id} onClick={()=>{setSearch('');setStatusFilter('all');setDraft(null);setTab(section.id);}}>{section.label}<span>↗</span></button>)}</nav>
       <div className="admin-content"><div className="admin-section-heading"><div><h2>{sections.find(s=>s.id===tab)?.label}</h2><p>{sections.find(s=>s.id===tab)?.description}</p></div><button className="btn btn-outline" onClick={()=>setVersion(v=>v+1)} disabled={busy}>Refresh</button></div>
       {tab==='overview' && <Overview key={`${user?.id}-${version}`} onSelect={setTab}/> }
@@ -102,15 +102,14 @@ function OrderDetails({orderId}:{orderId:string}) {
       const client=db();
       const order=unwrap(await client.from('orders').select('user_id').eq('id',orderId).single());
       if(!order)throw Error('Order not found.');
-      const [items,profile,identity,payment,emails]=await Promise.all([
+      const [items,profile,identity,payment]=await Promise.all([
         client.from('order_items').select('quantity,name,unit_price').eq('order_id',orderId),
         client.from('profiles').select('name,phone').eq('id',order.user_id).maybeSingle(),
         client.from('customer_emails').select('email').eq('user_id',order.user_id).maybeSingle(),
         client.from('payments').select('state,razorpay_order_id,razorpay_payment_id').eq('order_id',orderId).maybeSingle(),
-        client.from('email_outbox').select('state,attempts,sent_at').eq('order_id',orderId),
       ]);
-      const data={items:unwrap(items),profile:unwrap(profile),identity:unwrap(identity),payment:unwrap(payment),emails:unwrap(emails)};
-      setText(`${data.profile?.name||'No profile'} ${data.profile?.phone||''} ${data.identity?.email||''}\n${(data.items||[]).map(i=>`${i.quantity} × ${i.name} — ₹${i.unit_price} each`).join('\n')}\nPayment: ${JSON.stringify(data.payment)}\nEmail: ${JSON.stringify(data.emails)}`);
+      const data={items:unwrap(items),profile:unwrap(profile),identity:unwrap(identity),payment:unwrap(payment)};
+      setText(`${data.profile?.name||'No profile'} ${data.profile?.phone||''} ${data.identity?.email||''}\n${(data.items||[]).map(i=>`${i.quantity} × ${i.name} — ₹${i.unit_price} each`).join('\n')}\nPayment: ${JSON.stringify(data.payment)}`);
     }catch(e){setText(errorMessage(e));}
   }}>View order items & customer</button><p style={{whiteSpace:'pre-wrap'}}>{text}</p></>;
 }
@@ -143,5 +142,5 @@ function Overview({onSelect}:{onSelect:(tab:Tab)=>void}) {
   {label:'Available dishes',value:counts.dishes,tab:'dishes' as Tab},
  ].map(card=><button className="admin-stat" key={card.label} onClick={()=>onSelect(card.tab)}><span>{card.label}</span><strong>{card.value}</strong><small>View details ↗</small></button>)}</div>
  <section className="backend-record"><h3>Latest orders</h3><p>Latest five orders. Payment and fulfillment are tracked separately.</p>{!recent.length?<p>No orders yet.</p>:<div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Reference</th><th>Total</th><th>Payment</th><th>Status</th></tr></thead><tbody>{recent.map(row=><tr key={String(row.id)}><td>#{String(row.id).slice(0,8)}</td><td>₹{Number(row.total).toFixed(2)}</td><td>{String(row.payment_status)}</td><td>{String(row.status)}</td></tr>)}</tbody></table></div>}<button className="btn btn-outline" onClick={()=>onSelect('orders')}>Manage orders</button></section>
- <section className="admin-notice"><h3>Daily checklist</h3><p>Review pending orders → check payment → confirm bookings → answer customer messages. Press Refresh for new activity; this dashboard does not update automatically.</p><p>Restaurant inbox: <strong>sultham456@gmail.com</strong>. Email delivery requires the configured provider and scheduled worker. Never fulfill an order based only on an email alert.</p><button className="btn btn-dark" onClick={()=>onSelect('messages')}>Open customer inbox</button></section></div>;
+ <section className="admin-notice"><h3>Daily checklist</h3><p>Review pending orders → check payment → confirm bookings → answer customer messages. Press Refresh for new activity; this dashboard does not update automatically.</p><p>Automatic email alerts are disabled. Manage all customer requests here; verify payment status before fulfilling an order.</p><button className="btn btn-dark" onClick={()=>onSelect('messages')}>Open customer inbox</button></section></div>;
 }
